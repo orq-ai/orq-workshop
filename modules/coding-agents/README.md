@@ -109,9 +109,9 @@ env:
   ANTHROPIC_API_KEY=
   ANTHROPIC_AUTH_TOKEN=<redacted>
   ANTHROPIC_BASE_URL=https://my.orq.ai/v3/anthropic
-  ANTHROPIC_DEFAULT_HAIKU_MODEL=anthropic/claude-haiku-4-5
+  ANTHROPIC_DEFAULT_HAIKU_MODEL=anthropic/claude-haiku-5-5
   ANTHROPIC_DEFAULT_OPUS_MODEL=anthropic/claude-opus-5
-  ANTHROPIC_DEFAULT_SONNET_MODEL=anthropic/claude-sonnet-5
+  ANTHROPIC_DEFAULT_SONNET_MODEL=anthropic/claude-sonnet-5-5
   CLAUDE_CODE_ENABLE_TELEMETRY=1
   ORQ_API_KEY=<redacted>
   ORQ_CONFIG_PATH=<session tempdir>/orq-config.json
@@ -251,7 +251,7 @@ session  : <trace-id>  calls=1 model=gpt-6-luna tokens=777 cached=0 cost=$0.0001
 query    : orq traces query-oql --from 24h --to now --oql 'fetch traces | filter session_id == "<trace-id>"'
 session  : <trace-id>  calls=1 model=gpt-6-luna tokens=1203 cached=1099 cost=$0.0000
 query    : orq traces query-oql --from 24h --to now --oql 'fetch traces | filter session_id == "<trace-id>"'
-next     : open https://my.orq.ai/traces and filter by model anthropic/claude-sonnet-5
+next     : open https://my.orq.ai/traces and filter by model anthropic/claude-sonnet-5-5
 ```
 
 ```bash

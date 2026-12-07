@@ -20,7 +20,7 @@ from app.refund_agent.entities import project_id
 orq = make_orq()
 PROJECT_ID = project_id(orq)  # ORQ_PROJECT from .env, matched on key or name
 ROUTER_KEY = settings.key("refund-router")
-POOL: list[str] = []  # TODO: 3 to 4 enabled models, e.g. openai/gpt-5.6-luna, openai/gpt-5.4-nano, openai/gpt-5.6-terra, openai/gpt-5.6-sol, anthropic/claude-haiku-4-5-20251001
+POOL: list[str] = []  # TODO: 3 to 4 enabled models, e.g. openai/gpt-5.6-luna, openai/gpt-5.4-nano, openai/gpt-5.6-terra, openai/gpt-5.6-sol, anthropic/claude-haiku-5-5
 COST_PROFILE = "SMART_ROUTER_PROFILE_COST"
 QUALITY_PROFILE = "SMART_ROUTER_PROFILE_QUALITY"
 MODEL_SPAN_TYPES = ("span.chat_completion", "span.responses")  # chat completions vs Responses endpoint

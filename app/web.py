@@ -67,7 +67,7 @@ FALLBACK_MODELS = [
     "openai/gpt-5.6-terra",
     "openai/gpt-5.6-luna",
     "openai/gpt-5.4-nano",
-    "anthropic/claude-haiku-4-5-20251001",
+    "anthropic/claude-haiku-5-5",
 ]
 
 
