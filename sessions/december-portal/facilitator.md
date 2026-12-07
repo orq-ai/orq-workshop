@@ -23,15 +23,17 @@ Failure analysis is dropped. The evaluators module runs on the seeded `ws-refund
 ## Before the session
 
 - [ ] Dedicated workspace created in the Studio (the CLI has no create command); trainer is admin
-- [ ] Participants invited as users (emails from the customer contact) and have logged in once. From an admin session: `orq users list -o json` for the team and role ids, then `orq users create <team-id> --emails a@x --emails b@x --roles <role-id>`; this sends the welcome emails
-- [ ] Annotations `rating` (categorical: `good`, `bad`) and `defects` (multi-select) created in the Studio, for the tracing module
-- [ ] A Management Key with Budgets permission for the budgets-and-keys demo, kept out of the repo
-- [ ] `MCP_SERVER_URL` set to a public deploy of `app/mcp_server.py`, or left empty for the DeepWiki stand-in
-- [ ] At least one participant has admin rights, or budgets-and-keys stays a demo
-- [ ] An API key with workspace-wide access for the mcp-gateway module (project-scoped keys get 403)
-- [ ] Provider access checked for the models used in smart-routing and evaluators
+- [ ] Participants invited through the onboarding site (one project and one `WS_PREFIX` seat each), or by hand: `orq users list -o json` for the team and role ids, then `orq users create <team-id> --emails a@x --roles <role-id>`. Each has logged in once
+- [ ] Models enabled: `openai/gpt-6-luna` (agent, judge, simulator), `openai/text-embedding-3-large` (knowledge base), `openai/gpt-5.6-sol` and `openai/gpt-5.4-nano` (the seeded delegating agent; without them `make seed-workspace` fails), the smart-routing pool (`gpt-5.6-luna`, `gpt-5.4-nano`, `gpt-5.6-terra`, `gpt-5.6-sol`, `anthropic/claude-haiku-4-5-20251001`), `anthropic/claude-sonnet-5` (coding-agents trace filter)
+- [ ] Annotations `rating` (categorical: `good`, `bad`) and `defects` (multi-select) created in the Studio, for the tracing module; the seed does not create them and the API 404s on unknown keys
+- [ ] A Management Key with Budgets, API key and Management key write access for the budgets-and-keys demo, kept out of the repo
+- [ ] `MCP_SERVER_URL` set to a public deploy of `app/mcp_server.py`. Left empty, mcp-gateway falls back to DeepWiki, whose tools are not `lookup_order`/`issue_refund`, so the hide-`issue_refund` step loses its point
+- [ ] At least one participant has admin rights, or budgets-and-keys and the smart-routing rule step stay demos
+- [ ] Decide the key for mcp-gateway: `orq setup --local` in setup mints a project-scoped key, and project-scoped keys get 403 on MCP gateways and rules. Hand out a workspace-wide key for that module, or demo it
+- [ ] Tracing step 4 needs the langgraph extras installed (`modules/tracing/langgraph_runner.py`)
 - [ ] Each participant ran `make doctor && make smoke`, and has one of Claude Code, OpenCode, Pi or Codex installed for coding-agents
-- [ ] `make seed-workspace` under each participant's `WS_PREFIX` in the setup block, then `make generate-traffic` before the afternoon
+- [ ] `make seed-workspace` under each participant's `WS_PREFIX` in the setup block. `make generate-traffic` is optional (no module here needs it; only for a trace-volume demo)
+- [ ] Simulation: warn about a stale `ORQ_API_KEY` exported in the shell (401, "the target was not tested"); `.env` must win
 - [ ] Ask whether they bring a real tool or connector for the build block; if not, build on the refund tools
 
 ## What to cut when the room runs slow

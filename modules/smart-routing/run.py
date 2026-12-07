@@ -15,9 +15,10 @@ from typing import Any
 from app.refund_agent.agent import chat
 from app.refund_agent.client import make_orq
 from app.refund_agent.config import settings
+from app.refund_agent.entities import project_id
 
 orq = make_orq()
-PROJECT_ID = "01a082d7-b8cc-7c86-bfe8-83f9cb47688b"  # orq-workshop; `orq projects list -o json` shows yours
+PROJECT_ID = project_id(orq)  # ORQ_PROJECT from .env, matched on key or name
 ROUTER_KEY = settings.key("refund-router")
 POOL: list[str] = []  # TODO: 3 to 4 enabled models, e.g. openai/gpt-5.6-luna, openai/gpt-5.4-nano, openai/gpt-5.6-terra, openai/gpt-5.6-sol, anthropic/claude-haiku-4-5-20251001
 COST_PROFILE = "SMART_ROUTER_PROFILE_COST"
