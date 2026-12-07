@@ -63,10 +63,8 @@ _stores: dict[str, OrderStore] = {}  # conversation_id -> its orders; in memory,
 FALLBACK_MODELS = [
     "openai/gpt-6-luna",
     "openai/gpt-6-astra",
-    "openai/gpt-5.6-sol",
-    "openai/gpt-5.6-terra",
-    "openai/gpt-5.6-luna",
-    "openai/gpt-5.4-nano",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.1-terra",
     "anthropic/claude-haiku-5-5",
 ]
 

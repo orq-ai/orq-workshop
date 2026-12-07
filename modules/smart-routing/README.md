@@ -10,7 +10,7 @@ Command: `make module M=gateway`. Time: 20 min.
 
 ## Goal
 
-A Smart Router `ws-refund-router` the refund agent calls by reference, traces that show which model it picked and why, and a routing rule that redirects cheap-tier traffic to `gpt-5.4-nano`.
+A Smart Router `ws-refund-router` the refund agent calls by reference, traces that show which model it picked and why, and a routing rule that redirects cheap-tier traffic to `gpt-6-luna`.
 
 
 Commands and names here write the default prefix `ws-`. Your entities carry your seat prefix from `.env` (`WS_PREFIX`, e.g. `ws07-`), so swap it in before you paste a command.
@@ -29,14 +29,16 @@ A routing rule sits in front of that: `expression.cel` decides if it applies, `m
 router = orq.smart_routers.create(key="ws-refund-router", models=POOL, profile="SMART_ROUTER_PROFILE_COST").smart_router
 chat("What is your refund window?", model=router.model_ref)
 
-orq.routing_rules.create(display_name="ws-route-mini-to-nano", project_id=PROJECT_ID, enabled=True,
-    expression={"cel": 'metadata["tier"] == "free" && model == "openai/gpt-5.6-luna"'},
-    models_config={"mode": "weighted", "models": [{"model": "openai/gpt-5.4-nano", "weight": 1.0}]}, priority=50)
+orq.routing_rules.create(display_name="ws-route-sol-to-luna", project_id=PROJECT_ID, enabled=True,
+    expression={"cel": 'metadata["tier"] == "free" && model == "openai/gpt-6.2-sol"'},
+    models_config={"mode": "weighted", "models": [{"model": "openai/gpt-6-luna", "weight": 1.0}]}, priority=50)
 ```
 
 ![Diagram: how the gateway decides which model answers. A matching routing rule replaces the model, load balancer and fallbacks of the request and leaves a span.load_balancer span; otherwise a Smart Router reference lets the router pick a pool model by profile and leaves a span.auto_router span; otherwise the requested model is used. In every case span.chat_completion names the winner.](assets/routing-decision.png)
 
 ## Steps
+
+The sample output below was recorded in October 2026 on the 5.x pool (`gpt-5.6-*`, `gpt-5.4-nano`, Haiku 4.5). The instructions use the gen-6 pool; expect the same shapes with other model names and costs.
 
 Open [`modules/smart-routing/run.py`](https://github.com/orq-ai/orq-workshop/blob/main/modules/smart-routing/run.py). Fill the `TODO`s; the solution is on the [`solution` branch](https://github.com/orq-ai/orq-workshop/blob/solution/modules/smart-routing/run.py).
 
@@ -130,9 +132,9 @@ Steps 1 and 2 let the platform pick the model. A routing rule is you overriding 
 |---|---|---|
 | **Smart router** | the cost/quality trade-off may vary per request and you do not care which model wins | "answer cheap questions cheap, hard ones well" |
 | **Routing rule** | a policy you must guarantee, whatever the caller asked for | free tier never runs on the expensive model; EU tenants stay on EU providers; one model is down, swap it out |
-| **Both** | the rule matches first, then the router (or the requested model) picks | a rule pins the free tier to nano; everyone else goes through `ws-refund-router` |
+| **Both** | the rule matches first, then the router (or the requested model) picks | a rule pins the free tier to luna; everyone else goes through `ws-refund-router` |
 
-Create `ws-route-mini-to-nano` scoped to your `project_id` with the CEL `metadata["tier"] == "free" && model == "openai/gpt-5.6-luna"` and target `openai/gpt-5.4-nano`. Then call with `extra_body={"metadata": {"tier": "free"}}` and read the trace.
+Create `ws-route-sol-to-luna` scoped to your `project_id` with the CEL `metadata["tier"] == "free" && model == "openai/gpt-6.2-sol"` and target `openai/gpt-6-luna`. Then call with `model="openai/gpt-6.2-sol"` and `extra_body={"metadata": {"tier": "free"}}` and read the trace.
 
 ```text
 ── Step 3a · A project-scoped routing rule ────────────
@@ -180,7 +182,7 @@ Creating one is a single command, and the pool and the profile are the whole con
 $ orq smart-routers create \
     --key ws-refund-router \
     --models openai/gpt-5.6-sol --models openai/gpt-5.6-terra \
-    --models openai/gpt-5.6-luna --models openai/gpt-5.4-nano \
+    --models openai/gpt-6-luna --models openai/gpt-6.1-terra \
     --body-profile SMART_ROUTER_PROFILE_COST
 ```
 
@@ -201,15 +203,15 @@ $ orq launch claude
 Paste `agent_prompt.md`:
 
 <blockquote class="agent-prompt-frame" markdown>
-Create a smart router called `ws-refund-router` with the orq.ai MCP tools or the `orq smart-routers` CLI over `openai/gpt-5.6-luna`, `openai/gpt-5.4-nano`, `openai/gpt-5.6-terra`, `openai/gpt-5.6-sol` and `anthropic/claude-haiku-5-5` with the COST profile. Send 5 refund questions of mixed difficulty to its `model_ref`, then use `query_analytics` to compare the cost of those 5 calls against 5 identical calls sent straight to `openai/gpt-5.6-sol`. Report cost per call, which model the router picked for each, and whether COST or QUALITY is the right profile for a refund desk.
+Create a smart router called `ws-refund-router` with the orq.ai MCP tools or the `orq smart-routers` CLI over `openai/gpt-6-luna`, `openai/gpt-6.1-terra`, `openai/gpt-6.2-sol` and `anthropic/claude-haiku-5-5` with the COST profile. Send 5 refund questions of mixed difficulty to its `model_ref`, then use `query_analytics` to compare the cost of those 5 calls against 5 identical calls sent straight to `openai/gpt-5.6-sol`. Report cost per call, which model the router picked for each, and whether COST or QUALITY is the right profile for a refund desk.
 </blockquote>
 
 ## Done when
 
 - [ ] `orq smart-routers list` shows `ws-refund-router` with your pool
 - [ ] Two traces with a `span.auto_router` span name different models for the easy and the hard prompt
-- [ ] One trace with a `span.load_balancer` span shows `gpt-5.4-nano` answering a request that asked for `gpt-5.6-luna`
-- [ ] `orq request GET /v2/routing-rules` shows `ws-route-mini-to-nano` with `enabled: false`
+- [ ] One trace with a `span.load_balancer` span shows `gpt-6-luna` answering a request that asked for `gpt-6.2-sol`
+- [ ] `orq request GET /v2/routing-rules` shows `ws-route-sol-to-luna` with `enabled: false`
 
 ## Gotchas
 
@@ -232,7 +234,7 @@ Combine both: put the `model_ref` of the router in a routing rule's `models_conf
 
 ## End state
 
-A Smart Router `ws-refund-router` the refund agent calls by reference, traces that show which model it picked and why, and a routing rule that redirects cheap-tier traffic to `gpt-5.4-nano`, all in your workspace under the `ws-` prefix (`make reset-workspace` removes them). Next: [Guardrails](https://orq-ai.github.io/orq-workshop/modules/guardrails/).
+A Smart Router `ws-refund-router` the refund agent calls by reference, traces that show which model it picked and why, and a routing rule that redirects cheap-tier traffic to `gpt-6-luna`, all in your workspace under the `ws-` prefix (`make reset-workspace` removes them). Next: [Guardrails](https://orq-ai.github.io/orq-workshop/modules/guardrails/).
 
 ## Official docs
 
