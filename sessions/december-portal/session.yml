@@ -17,14 +17,14 @@ blocks:
   - {title: "Quality: testing pyramid, guardrails vs evaluators, simulation", minutes: 20, leave_with: "what blocks, what scores, and how to test an agent before a client sees it"}
   - {title: "Hands-on in the Studio: build an agent, chat with it, read its trace, annotate it", minutes: 40, command: "the Studio, no code", leave_with: "a feel for the objects (agent, tools, trace, annotation) before you drive them from the CLI"}
   - {title: Lunch, minutes: 45}
-  - {module: setup, minutes: 30, title: "Set up: one key, three doors; make seed-workspace under your own prefix"}
-  - {module: coding-agents, minutes: 20, title: "Orq from your coding agent: CLI, MCP server, skills"}
+  - {module: setup, minutes: 30, title: "Setup: one key, three doors"}
+  - {module: coding-agents, minutes: 20, title: "Coding agents: CLI, MCP server, skills"}
   - {module: tracing, minutes: 25, title: "Tracing: identity and client metadata on every call"}
-  - {module: mcp-gateway, minutes: 20, title: "MCP gateway from code (trainer demo)", command: "watch: the trainer runs make module M=mcp-gateway", leave_with: "one gateway in front of an external MCP server (DeepWiki here; Orq MCP, Linear, Tavily or Context7 work the same) and an allow-list per caller"}
-  - {module: managed-agents, minutes: 35}
+  - {module: mcp-gateway, minutes: 20, title: "MCP gateway: one allow-list per caller (trainer demo)", command: "watch: the trainer runs make module M=mcp-gateway", leave_with: "one gateway in front of an external MCP server (DeepWiki here; Orq MCP, Linear, Tavily or Context7 work the same) and an allow-list per caller"}
+  - {module: managed-agents, title: "Managed agents: Orq runs the loop", minutes: 35}
   - {title: Break, minutes: 15}
-  - {module: smart-routing, minutes: 20, title: "Smart routing: trying the new model without a deploy"}
-  - {module: evaluators-and-experiments, minutes: 25, title: "Evaluators and experiments: A/B two models on the same rows"}
-  - {title: "Build: a portal agent with client metadata, a budget and an MCP tool; first pick managed (loop in Orq) or self-hosted (loop in your code)", minutes: 65, leave_with: "a first version of their own agent, traced per client, and a reason for where its loop runs"}
+  - {module: smart-routing, minutes: 20, title: "Smart routing: try a new model without a deploy"}
+  - {module: evaluators-and-experiments, minutes: 25, title: "Evaluators and experiments: A/B two agent versions on the same rows"}
+  - {title: "Build: a portal agent traced per client", command: "client identity, a budget, an MCP tool; managed or self-hosted", minutes: 65, leave_with: "a first version of their own agent, traced per client (filter traces by client id), and one line on why managed or self-hosted"}
   - {title: "Wrap-up, backlog, next steps", minutes: 15}
-  - {module: simulation, minutes: 0, title: "Optional: simulation, if time is left or as homework"}
+  - {module: simulation, minutes: 0, title: "Optional: simulated customers against your agent"}
