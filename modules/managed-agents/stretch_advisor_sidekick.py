@@ -4,11 +4,11 @@
 # orq 4.13 added two delegation tools. A copy of the refund agent, `ws-refund-agent-delegating`,
 # gets both:
 #
-# - `advisor` consults a stronger model mid-turn (`openai/gpt-5.6-sol`); the decision stays with the agent.
-# - `sidekick` delegates a discrete writing task to a cheaper model (`openai/gpt-5.4-nano`).
+# - `advisor` consults a stronger model mid-turn (STRONG_MODEL, `openai/gpt-6.2-sol`); the decision stays with the agent.
+# - `sidekick` delegates a discrete writing task to a cheap model (MODEL, `openai/gpt-6-luna`).
 #
-# Both run server-side and show up as nested spans: `advisor` > `chat gpt-5.6-sol`,
-# `sidekick` > `chat gpt-5.4-nano`.
+# Both run server-side and show up as nested spans: `advisor` > `chat gpt-6.2-sol`,
+# `sidekick` > `chat gpt-6-luna`.
 #
 # Run it with `uv run python modules/managed-agents/stretch_advisor_sidekick.py`. It
 # imports `run_agent` from `run.py`, and that import runs the managed-agents solution first.
@@ -52,12 +52,12 @@ def ensure_delegating_agent() -> str:
     payload["settings"]["tools"] += [
         {
             "type": "advisor",
-            "configuration": {"model": "openai/gpt-5.6-sol", "max_uses": 2, "max_transcript_tokens": 4000, "max_tokens": 400},
+            "configuration": {"model": settings.strong_model, "max_uses": 2, "max_transcript_tokens": 4000, "max_tokens": 400},
         },
         {
             "type": "sidekick",
             "configuration": {
-                "model": "openai/gpt-5.4-nano",
+                "model": settings.model,
                 "max_uses": 2,
                 "max_tokens": 200,
                 "system_prompt": "Write short, warm customer-service closing notes for Lumen Goods. Plain text, no markdown, no internal tool or policy names.",

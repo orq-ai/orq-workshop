@@ -120,7 +120,7 @@ for session_id, calls in sorted(sessions.items(), key=lambda item: -sum(call["co
     model = calls[0]["attributes"].get("gen_ai", {}).get("response", {}).get("model", "-")
     print(f"session  : {session_id}  calls={len(calls)} model={model} tokens={tokens} cached={cached} cost=${cost:.4f}")
     print(f"query    : orq traces query-oql --from 24h --to now --oql 'fetch traces | filter session_id == \"{session_id}\"'")
-print(f"next     : open {settings.base_url}/traces and filter by model anthropic/claude-sonnet-5")
+print(f"next     : open {settings.base_url}/traces and filter by model {settings.model}")
 
 # %% [markdown]
 # ## What to take away

@@ -53,40 +53,39 @@ print(f"next     : search the trace id in {TRACES_URL}; expect one model span pe
 #
 # Fallbacks trigger on `429`, `500`, `502`, `503`, `504` and on a timeout. An unknown model id does
 # **not** trigger them: that is a `404` returned before any provider is called. The reliable way to
-# see a fallback is a tight `call_timeout` on a slower primary model: `gpt-5.6-sol` needs 1.8 to
-# 3.3 s for a tool-calling turn, so a 1500 ms budget fails it almost every time, and `gpt-5.4-nano`
-# (about 1 s) takes over.
+# see a fallback is a tight `call_timeout` on a slower primary model: 1500 ms is short for a
+# tool-calling turn on the strong model (`settings.strong_model`, gpt-6.2-sol), so the timeout fires
+# and the mid model (`settings.mid_model`, gpt-6.1-terra) takes over.
 #
-# **Try it first:** call `chat(QUESTION, model="openai/gpt-5.6-sol", extra_body=...)` with a
-# `timeout.call_timeout` of 1500 ms, fallbacks `openai/gpt-5.4-nano` then `settings.model`, and one
+# **Try it first:** call `chat(QUESTION, model=settings.strong_model, extra_body=...)` with a
+# `timeout.call_timeout` of 1500 ms, fallbacks `settings.mid_model` then `settings.model`, and one
 # retry on the 5xx codes. Then compare with the cell below.
 
 # %%
-PRIMARY = "openai/gpt-5.6-sol"
-CALL_TIMEOUT_MS = 1500  # below sol's usual latency, so the timeout fires and the chain starts
+PRIMARY = settings.strong_model
+CALL_TIMEOUT_MS = 1500  # below the strong model's usual latency, so the timeout fires and the chain starts
 
 result = chat(
     QUESTION,
     model=PRIMARY,
     extra_body={
         "timeout": {"call_timeout": CALL_TIMEOUT_MS},
-        "fallbacks": [{"model": "openai/gpt-5.4-nano"}, {"model": settings.model}],
+        "fallbacks": [{"model": settings.mid_model}, {"model": settings.model}],
         "retry": {"count": 1, "on_codes": [429, 500, 502, 503, 504]},
     },
 )
 
 print("── Step 2 · Force a fallback ──────────────────────────")
-print(f"primary  : {PRIMARY}, call_timeout {CALL_TIMEOUT_MS} ms, then gpt-5.4-nano, then {settings.model}")
+print(f"primary  : {PRIMARY}, call_timeout {CALL_TIMEOUT_MS} ms, then {settings.mid_model}, then {settings.model}")
 print(f"answer   : {result.text[:100]}…")
 print(f"tools    : {' → '.join(result.tool_calls)}")
 print(f"trace    : {result.trace_id}")
-print("next     : in the trace, expect chat gpt-5.6-sol (error, timeout) → retry → fallback gpt-5.4-nano → chat gpt-5.4-nano (ok)")
+print(f"next     : in the trace, expect chat {PRIMARY} (error, timeout) → retry → fallback {settings.mid_model} → chat {settings.mid_model} (ok)")
 
 # %% [markdown]
-# Open the trace. The spans read `chat gpt-5.6-sol` (error, timeout), `retry`, the same error
-# again, then `span.fallback_selected` and `chat gpt-5.4-nano` (ok). If the primary answered under
-# 1500 ms the fallback did not fire: run the cell again or lower the timeout. Nano usually finishes
-# the whole turn, refund included: it does not stop to confirm the way luna and sol do.
+# Open the trace. The spans read `chat gpt-6.2-sol` (error, timeout), `retry`, the same error
+# again, then `span.fallback_selected` and `chat gpt-6.1-terra` (ok). If the primary answered under
+# 1500 ms the fallback did not fire: run the cell again or lower the timeout.
 #
 # ## Step 3 · Cache an identical request
 #
@@ -120,7 +119,7 @@ print(f"next     : `orq traces list-spans {second.trace_id} -o json` (indexing t
 # and four calls you may still see the same model four times: the pick is per request.
 
 # %%
-SECOND_MODEL = "openai/gpt-5.6-terra"
+SECOND_MODEL = settings.mid_model
 balancer_body = {
     "load_balancer": {
         "type": "weight_based",
