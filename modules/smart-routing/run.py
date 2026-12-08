@@ -18,7 +18,9 @@ from app.refund_agent.config import settings
 from app.refund_agent.entities import project_id
 
 orq = make_orq()
-PROJECT_ID = project_id(orq)  # ORQ_PROJECT from .env, matched on key or name
+PROJECT_ID = project_id(orq)
+if PROJECT_ID is None:
+    raise SystemExit(f"ORQ_PROJECT={settings.project!r} matches no project; a rule without project_id is workspace-wide")
 ROUTER_KEY = settings.key("refund-router")
 POOL: list[str] = []  # TODO: 3 to 4 enabled models, e.g. openai/gpt-6-luna, openai/gpt-6.1-terra, openai/gpt-6.2-sol, anthropic/claude-haiku-5-5
 COST_PROFILE = "SMART_ROUTER_PROFILE_COST"

@@ -18,7 +18,7 @@ blocks:
   - {title: Lunch, minutes: 45}
   - {module: coding-agents, minutes: 25, title: "Orq from your coding agent: CLI, MCP server, skills"}
   - {module: tracing, minutes: 30, title: "Tracing: identity and client metadata on every call"}
-  - {module: mcp-gateway, minutes: 30}
+  - {module: mcp-gateway, minutes: 30, title: "MCP gateway from code (trainer demo)", command: "watch: the trainer runs make module M=mcp-gateway", leave_with: "one gateway in front of an external MCP server (DeepWiki here; Orq MCP, Linear, Tavily or Context7 work the same) and an allow-list per caller"}
   - {module: managed-agents, minutes: 40}
   - {title: Break, minutes: 15}
   - {module: smart-routing, minutes: 20, title: "Smart routing: trying the new model without a deploy"}
