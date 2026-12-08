@@ -18,7 +18,7 @@ The deck follows the schedule: a divider per block, then its slides. Breaks: 23,
 - Welcome: 5 (platform), 6 (centrally governed, decentrally delivered), 7-9 (tool calling), 10 (client-portal agent example).
 - Gateway and smart router: 11-14 (gateway pillar, Smart Router, models December 2026).
 - Observability: 15-17 (observability pillar, a client id on every call).
-- Agents: 18-22 (tool descriptions, design rules of thumb, single vs multi-agent, managed vs self-hosted).
+- Agents: 18-22 (single vs multi-agent, managed vs self-hosted, tool descriptions, design rules of thumb).
 - MCP: 24-25 (MCP Gateway).
 - Governance: 26-29 (governance pillar, budgets and keys, external customers).
 - Quality: 30-35 (testing pyramid, runtime controls, guardrails vs evaluators, experiment do's and don'ts, simulation).
