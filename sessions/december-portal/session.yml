@@ -25,6 +25,6 @@ blocks:
   - {title: Break, minutes: 15}
   - {module: smart-routing, minutes: 20, title: "Smart routing: trying the new model without a deploy"}
   - {module: evaluators-and-experiments, minutes: 25, title: "Evaluators and experiments: A/B two models on the same rows"}
-  - {title: "Build: a portal agent with client metadata, a budget and an MCP tool", minutes: 65, leave_with: "a first version of their own agent, traced per client"}
+  - {title: "Build: a portal agent with client metadata, a budget and an MCP tool; first pick managed (loop in Orq) or self-hosted (loop in your code)", minutes: 65, leave_with: "a first version of their own agent, traced per client, and a reason for where its loop runs"}
   - {title: "Wrap-up, backlog, next steps", minutes: 15}
   - {module: simulation, minutes: 0, title: "Optional: simulation, if time is left or as homework"}

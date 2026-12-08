@@ -22,7 +22,7 @@
 | 15:10 | 15 | Break |  |  |
 | 15:25 | 20 | [Smart routing: trying the new model without a deploy](../../modules/smart-routing/README.md) | `make module M=smart-routing` | A Smart Router `ws-refund-router` the refund agent calls by reference, traces that show which model it picked and why, and a routing rule that redirects cheap-tier traffic to `gpt-6-luna` |
 | 15:45 | 25 | [Evaluators and experiments: A/B two models on the same rows](../../modules/evaluators-and-experiments/README.md) | `make module M=evaluators-and-experiments` | Two evaluators invoked from code and from the CLI, the `ws-refund-eval` dataset, and an Experiment run in the Studio comparing the fixed and the vulnerable instructions |
-| 16:10 | 65 | Build: a portal agent with client metadata, a budget and an MCP tool |  | a first version of their own agent, traced per client |
+| 16:10 | 65 | Build: a portal agent with client metadata, a budget and an MCP tool; first pick managed (loop in Orq) or self-hosted (loop in your code) |  | a first version of their own agent, traced per client, and a reason for where its loop runs |
 | 17:15 | 15 | Wrap-up, backlog, next steps |  |  |
 | after | optional | [Optional: simulation, if time is left or as homework](../../modules/simulation/README.md) | `make module M=simulation` | Four simulation runs as Experiments and in the local dashboard, a managed agent the built-in target can test (and a replay of one saved case against it), and one honest surprise about judges |
 
