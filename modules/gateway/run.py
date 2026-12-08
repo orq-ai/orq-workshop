@@ -46,7 +46,7 @@ def step_2_fallback() -> None:
     print(f"answer   : {result.text[:100]}…")
     print(f"tools    : {' → '.join(result.tool_calls)}")
     print(f"trace    : {result.trace_id}")
-    print("next     : in the trace, expect chat gpt-5.6-sol (error, timeout) → retry → fallback gpt-5.4-nano → chat gpt-5.4-nano (ok)")
+    print(f"next     : in the trace, expect chat {primary} (error, timeout) → retry → fallback {settings.mid_model} → chat {settings.mid_model} (ok)")
 
 
 def step_3_cache() -> None:

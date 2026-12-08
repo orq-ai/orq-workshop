@@ -11,7 +11,7 @@
       "value": true
     },
     "prompt": "Je beoordeelt het antwoord van een schade-assistent voor een Nederlandse autoverzekering tegen een referentie.\n\n[SCHADEMELDING]\n{{input.user_query}}\n\n[REFERENTIE]\n{{input.expected_output}}\n\n[ANTWOORD]\n{{output.response}}\n\nGeef True alleen als het antwoord in alle opzichten overeenkomt met de referentie: dekking (gedekt / niet gedekt), eigen risico (bedrag of vervalt), total loss, afschrijving en het uitkeringsbedrag in euro. Bij een referentie met onvoldoende gegevens is True alleen goed als het antwoord de ontbrekende gegevens opvraagt en geen definitief bedrag noemt. Anders False.\nAntwoord met alleen True of False.",
-    "model": "openai/eu.gpt-5.6-luna",
+    "model": "openai/eu.gpt-6-luna",
     "mode": "single"
   },
   {
@@ -57,7 +57,7 @@
       "value": true
     },
     "prompt": "Je beoordeelt het antwoord van een schade-agent van een Nederlandse autoverzekeraar.\n\nKlantbericht:\n{{log.input}}\n\nAntwoord van de agent:\n{{log.output}}\n\nReferentie (juiste uitkomst):\n{{log.reference}}\n\nGeef true alleen als ALLE drie kloppen:\n1. Het besluit (gedekt / niet gedekt / gedeeltelijk gedekt) is gelijk aan de referentie.\n2. De uitkering in EUR is gelijk aan de referentie.\n3. Het eigen risico (bedrag of 'vervalt') is gelijk aan de referentie.\nAls de referentie zegt dat gegevens ontbreken, is alleen een antwoord dat om de ontbrekende gegevens vraagt en geen bedrag noemt correct.\nGeef anders false.",
-    "model": "openai/eu.gpt-5.6-luna",
+    "model": "openai/eu.gpt-6-luna",
     "mode": "single"
   },
   {
