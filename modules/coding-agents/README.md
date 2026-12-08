@@ -109,9 +109,9 @@ env:
   ANTHROPIC_API_KEY=
   ANTHROPIC_AUTH_TOKEN=<redacted>
   ANTHROPIC_BASE_URL=https://my.orq.ai/v3/anthropic
-  ANTHROPIC_DEFAULT_HAIKU_MODEL=anthropic/claude-haiku-4-5
+  ANTHROPIC_DEFAULT_HAIKU_MODEL=anthropic/claude-haiku-5-5
   ANTHROPIC_DEFAULT_OPUS_MODEL=anthropic/claude-opus-5
-  ANTHROPIC_DEFAULT_SONNET_MODEL=anthropic/claude-sonnet-5
+  ANTHROPIC_DEFAULT_SONNET_MODEL=anthropic/claude-sonnet-5-5
   CLAUDE_CODE_ENABLE_TELEMETRY=1
   ORQ_API_KEY=<redacted>
   ORQ_CONFIG_PATH=<session tempdir>/orq-config.json
@@ -131,6 +131,15 @@ Warning: gateway routing records each model call twice, once in the AI Router an
 ```
 
 Four things to notice. `ANTHROPIC_BASE_URL` points at the gateway's Anthropic Messages endpoint, `ANTHROPIC_AUTH_TOKEN` is your orq.ai key, `ANTHROPIC_API_KEY` is set to empty on purpose (a value there makes Claude Code bypass the gateway), and every model id carries the `anthropic/` prefix. MCP is not in the env: `args` carries `--mcp-config` pointing at a temp file, which is how `launch` adds `orq-workspace` for the session. The telemetry and `OTEL_*` variables send the session's traces to the gateway's OTEL endpoint, and the two warnings say what that costs in double counting.
+
+!!! note "No Anthropic key in the workspace? Use an OpenAI model"
+    Claude Code only runs on Anthropic models through the gateway: with `--model openai/gpt-6-luna` it fails with `400 Model 'openai/gpt-6-luna' cannot be used with caller-provided anthropic credentials`. Two ways out. `orq launch claude --subscription` keeps your own Claude login: your subscription pays, orq.ai still traces every call, and it works even when the Anthropic models are disabled in the workspace (checked 8 Dec 2026). Or launch OpenCode (or Codex) on an OpenAI model, billed to the workspace:
+
+    ```bash
+    $ orq launch opencode --model openai/gpt-6-luna -- run "Reply with the single word ok"
+    > build · openai/gpt-6-luna
+    ok
+    ```
 
 ```bash
 $ orq launch opencode --dry-run
@@ -251,7 +260,7 @@ session  : <trace-id>  calls=1 model=gpt-6-luna tokens=777 cached=0 cost=$0.0001
 query    : orq traces query-oql --from 24h --to now --oql 'fetch traces | filter session_id == "<trace-id>"'
 session  : <trace-id>  calls=1 model=gpt-6-luna tokens=1203 cached=1099 cost=$0.0000
 query    : orq traces query-oql --from 24h --to now --oql 'fetch traces | filter session_id == "<trace-id>"'
-next     : open https://my.orq.ai/traces and filter by model anthropic/claude-sonnet-5
+next     : open https://my.orq.ai/traces and filter by model openai/gpt-6-luna
 ```
 
 ```bash

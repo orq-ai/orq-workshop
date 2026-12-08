@@ -35,8 +35,8 @@ def step_2_fallback() -> None:
     # Fallbacks trigger on 429, 5xx and on a timeout. A tight call_timeout on a slow primary model
     # forces the chain and the trace gets a span.fallback_selected. Unknown model ids do NOT trigger
     # it: that is a 404 returned before any provider is called.
-    primary = "openai/gpt-5.6-sol"
-    body = {}  # TODO: {"timeout": {"call_timeout": 1500}, "fallbacks": [nano, then settings.model], "retry": {"count": 1, "on_codes": [429, 500, 502, 503, 504]}}
+    primary = settings.strong_model
+    body = {}  # TODO: {"timeout": {"call_timeout": 1500}, "fallbacks": [settings.mid_model, then settings.model], "retry": {"count": 1, "on_codes": [429, 500, 502, 503, 504]}}
     result = chat(QUESTION, model=primary, extra_body=body)
 
     print("── Step 2 · Force a fallback ──────────────────────────")
@@ -73,7 +73,7 @@ def step_3_cache() -> None:
 
 def step_4_load_balancer() -> None:
     """Four calls split by weight between two models. Each trace records the model the gateway picked."""
-    body = {}  # TODO: {"load_balancer": {"type": "weight_based", "models": [{"model": settings.model, "weight": 0.5}, {"model": "openai/gpt-5.6-terra", "weight": 0.5}]}}
+    body = {}  # TODO: {"load_balancer": {"type": "weight_based", "models": [{"model": settings.model, "weight": 0.5}, {"model": settings.mid_model, "weight": 0.5}]}}
 
     trace_ids = []
     for _ in range(4):

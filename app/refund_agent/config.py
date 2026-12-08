@@ -117,6 +117,11 @@ class Settings:
     prefix: str = field(default_factory=lambda: _env("WS_PREFIX", "ws").lower())
     model: str = field(default_factory=lambda: _env("MODEL", "openai/gpt-6-luna"))
     judge_model: str = field(default_factory=lambda: _env("JUDGE_MODEL", "openai/gpt-6-luna"))
+    strong_model: str = field(default_factory=lambda: _env("STRONG_MODEL", "openai/gpt-6.2-sol"))
+    mid_model: str = field(default_factory=lambda: _env("MID_MODEL", "openai/gpt-6.1-terra"))
+    model_pool: list[str] = field(
+        default_factory=lambda: [m.strip() for m in _env("MODEL_POOL", "openai/gpt-6-luna,openai/gpt-6.1-terra,openai/gpt-6.2-sol,openai/gpt-6.2-astra").split(",") if m.strip()]
+    )
     embedding_model: str = field(
         default_factory=lambda: _env("EMBEDDING_MODEL", "openai/text-embedding-3-large")
     )

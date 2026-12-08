@@ -15,11 +15,14 @@ from typing import Any
 from app.refund_agent.agent import chat
 from app.refund_agent.client import make_orq
 from app.refund_agent.config import settings
+from app.refund_agent.entities import project_id
 
 orq = make_orq()
-PROJECT_ID = "01a082d7-b8cc-7c86-bfe8-83f9cb47688b"  # orq-workshop; `orq projects list -o json` shows yours
+PROJECT_ID = project_id(orq)
+if PROJECT_ID is None:
+    raise SystemExit(f"ORQ_PROJECT={settings.project!r} matches no project; a rule without project_id is workspace-wide")
 ROUTER_KEY = settings.key("refund-router")
-POOL: list[str] = []  # TODO: 3 to 4 enabled models, e.g. openai/gpt-5.6-luna, openai/gpt-5.4-nano, openai/gpt-5.6-terra, openai/gpt-5.6-sol, anthropic/claude-haiku-4-5-20251001
+POOL: list[str] = []  # TODO: 3 to 4 enabled models; settings.model_pool holds the workshop's pool (MODEL_POOL in .env)
 COST_PROFILE = "SMART_ROUTER_PROFILE_COST"
 QUALITY_PROFILE = "SMART_ROUTER_PROFILE_QUALITY"
 MODEL_SPAN_TYPES = ("span.chat_completion", "span.responses")  # chat completions vs Responses endpoint
@@ -109,18 +112,18 @@ def step_2_quality_profile(router: dict[str, Any]) -> None:
 # A rule is a CEL match plus a target. Fields: model, metadata["k"], identity, headers["h"], project.
 # Always pass project_id: a workspace-wide rule affects everyone's traffic.
 def step_3_routing_rule() -> None:
-    """Create a rule that sends free-tier calls to gpt-5.4-nano, prove it on a tagged call, disable it."""
-    cel = ""  # TODO: 'metadata["tier"] == "free" && model == "openai/gpt-5.6-luna"'  (CEL reads metadata as a map: metadata.tier is rejected)
-    # TODO: orq.routing_rules.create(display_name=settings.key("route-mini-to-nano"), project_id=PROJECT_ID, enabled=True,
-    #       expression={"cel": cel}, models_config={"mode": "weighted", "models": [{"model": "openai/gpt-5.4-nano", "weight": 1.0}]}, priority=50)
-    # Then call chat(EASY, extra_body={"metadata": {"tier": "free"}}) and read model_used(). Disable the rule in a
+    """Create a rule that sends free-tier calls for gpt-6.2-sol to gpt-6-luna, prove it on a tagged call, disable it."""
+    cel = ""  # TODO: 'metadata["tier"] == "free" && model == "openai/gpt-6.2-sol"'  (CEL reads metadata as a map: metadata.tier is rejected)
+    # TODO: orq.routing_rules.create(display_name=settings.key("route-sol-to-luna"), project_id=PROJECT_ID, enabled=True,
+    #       expression={"cel": cel}, models_config={"mode": "weighted", "models": [{"model": "openai/gpt-6-luna", "weight": 1.0}]}, priority=50)
+    # Then call chat(EASY, model="openai/gpt-6.2-sol", extra_body={"metadata": {"tier": "free"}}) and read model_used(). Disable the rule in a
     # `finally`: a failed gateway call must not leave a live rule behind.
 
     print("── Step 3 · Pin traffic with a routing rule ───────────")
     if not cel:
         print("TODO     : fill in `cel`, create the rule, send a tagged call and read model_used(), then rerun")
     print(f"cel      : {cel!r}")
-    print("target   : openai/gpt-5.4-nano")
+    print(f"target   : {settings.model}")
     print("next     : open the tagged trace; a span.load_balancer span records the rule's target")
 
 

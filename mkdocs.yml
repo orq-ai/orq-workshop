@@ -197,6 +197,7 @@ nav:
       - Wrap-up: workshop/wrap-up.md
   - Onboarding:
       - onboarding/index.md
+      - December 9th Session: sessions/december-portal.md
       - Past sessions:
           - TechDays 15 Oct: sessions/techdays-2026.md
   - Reference:
