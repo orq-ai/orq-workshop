@@ -59,13 +59,13 @@ ORDER_FIELDS = ("id", "item", "amount", "delivered_days_ago", "refunded")  # nev
 _busy: set[str] = set()  # conversations with a turn in flight: a second one would race on the same orders
 _stores: dict[str, OrderStore] = {}  # conversation_id -> its orders; in memory, per process
 # Shown when the key cannot list models (the workshop key gets 403 "Missing permission:
-# model.view"). Each answered through the gateway on 14 Oct 2026.
+# model.view"). Each answered through the gateway on 8 Dec 2026.
 FALLBACK_MODELS = [
     "openai/gpt-6-luna",
     "openai/gpt-6-astra",
     "openai/gpt-6.2-sol",
     "openai/gpt-6.1-terra",
-    "anthropic/claude-haiku-5-5",
+    "openai/gpt-6.2-astra",
 ]
 
 

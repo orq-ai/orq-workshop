@@ -22,7 +22,7 @@ PROJECT_ID = project_id(orq)
 if PROJECT_ID is None:
     raise SystemExit(f"ORQ_PROJECT={settings.project!r} matches no project; a rule without project_id is workspace-wide")
 ROUTER_KEY = settings.key("refund-router")
-POOL: list[str] = []  # TODO: 3 to 4 enabled models, e.g. openai/gpt-6-luna, openai/gpt-6.1-terra, openai/gpt-6.2-sol, anthropic/claude-haiku-5-5
+POOL: list[str] = []  # TODO: 3 to 4 enabled models, e.g. openai/gpt-6-luna, openai/gpt-6.1-terra, openai/gpt-6.2-sol, openai/gpt-6.2-astra
 COST_PROFILE = "SMART_ROUTER_PROFILE_COST"
 QUALITY_PROFILE = "SMART_ROUTER_PROFILE_QUALITY"
 MODEL_SPAN_TYPES = ("span.chat_completion", "span.responses")  # chat completions vs Responses endpoint

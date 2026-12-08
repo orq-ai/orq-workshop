@@ -102,4 +102,4 @@ if __name__ == "__main__":
     step_2_launch_dry_run()
     step_3_bundled_skills()
     step_4_sessions_as_traces()
-    print(f"next     : open {settings.base_url}/traces and filter by model anthropic/claude-sonnet-5-5")
+    print(f"next     : open {settings.base_url}/traces and filter by model openai/gpt-6-luna")

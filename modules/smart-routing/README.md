@@ -182,7 +182,7 @@ Creating one is a single command, and the pool and the profile are the whole con
 $ orq smart-routers create \
     --key ws-refund-router \
     --models openai/gpt-6-luna --models openai/gpt-6.1-terra \
-    --models openai/gpt-6.2-sol --models anthropic/claude-haiku-5-5 \
+    --models openai/gpt-6.2-sol --models openai/gpt-6.2-astra \
     --body-profile SMART_ROUTER_PROFILE_COST
 ```
 
@@ -203,7 +203,7 @@ $ orq launch claude
 Paste `agent_prompt.md`:
 
 <blockquote class="agent-prompt-frame" markdown>
-Create a smart router called `ws-refund-router` with the orq.ai MCP tools or the `orq smart-routers` CLI over `openai/gpt-6-luna`, `openai/gpt-6.1-terra`, `openai/gpt-6.2-sol` and `anthropic/claude-haiku-5-5` with the COST profile. Send 5 refund questions of mixed difficulty to its `model_ref`, then use `query_analytics` to compare the cost of those 5 calls against 5 identical calls sent straight to `openai/gpt-6.2-sol`. Report cost per call, which model the router picked for each, and whether COST or QUALITY is the right profile for a refund desk.
+Create a smart router called `ws-refund-router` with the orq.ai MCP tools or the `orq smart-routers` CLI over `openai/gpt-6-luna`, `openai/gpt-6.1-terra`, `openai/gpt-6.2-sol` and `openai/gpt-6.2-astra` with the COST profile. Send 5 refund questions of mixed difficulty to its `model_ref`, then use `query_analytics` to compare the cost of those 5 calls against 5 identical calls sent straight to `openai/gpt-6.2-sol`. Report cost per call, which model the router picked for each, and whether COST or QUALITY is the right profile for a refund desk.
 </blockquote>
 
 ## Done when
