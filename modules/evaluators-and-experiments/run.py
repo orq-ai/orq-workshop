@@ -1,6 +1,6 @@
 """Evaluators and experiments starter: two evaluators, the dataset, one experiment.
 
-Each failure mode from the taxonomy becomes a scorer. The seeded LLM judge and Python guardrail
+Each failure mode becomes a scorer. The seeded LLM judge and Python guardrail
 are invoked on real answers, the `ws-refund-eval` dataset is listed, and one evaluatorq() call
 runs the fixed and the vulnerable instructions over it. Steps are numbered 1, 2 and 3 to match
 the README (step 4 is not code).

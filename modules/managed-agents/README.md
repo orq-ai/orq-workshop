@@ -5,20 +5,18 @@
 
 ## Starting point
 
-Done: [Setup](https://orq-ai.github.io/orq-workshop/modules/setup/), [Gateway](https://orq-ai.github.io/orq-workshop/modules/gateway/), [Tracing](https://orq-ai.github.io/orq-workshop/modules/tracing/).
-Command: `make seed-workspace`. Time: 40 min.
+Done: [Setup](https://orq-ai.github.io/orq-workshop/modules/setup/), [Tracing](https://orq-ai.github.io/orq-workshop/modules/tracing/).
+Command: `make module M=managed-agents`. Time: 35 min.
 
 ## Goal
 
-The refund agent invoked through the Responses API from Python, curl and the CLI, with orq running its tools, a function-tool twin whose tools your code runs, streamed, carrying variables and metadata, continued across turns, tool calls steered with `tool_choice`, given memory, versioned and pinned by `@version`.
-
-
+Core path (35 min): the refund agent invoked through the Responses API from Python, curl and the CLI, orq running its tools; variables, metadata, identity and thread on the call; a pinned version called by `@version`. Step 2b (function tools) is trainer talk. Streaming, continuing, `tool_choice`, memory and the CLI twins are optional homework.
 
 Commands and names here write the default prefix `ws-`. Your entities carry your seat prefix from `.env` (`WS_PREFIX`, e.g. `ws07-`), so swap it in before you paste a command.
 
 ## Why
 
-The gateway, tracing, smart-routing, guardrails, budgets-and-keys, orqi and failure-analysis modules kept the agent loop in [`app/refund_agent/agent.py`](https://github.com/orq-ai/orq-workshop/blob/main/app/refund_agent/agent.py). This module moves the loop to orq.ai: instructions, model, tool schemas, iteration and time limits, knowledge base and memory are one entity with versions. The app shrinks to one Responses call. That is what the Studio, the CLI and the coding-agent skills operate on.
+Until now the agent loop lived in [`app/refund_agent/agent.py`](https://github.com/orq-ai/orq-workshop/blob/main/app/refund_agent/agent.py). Here it moves to orq.ai: instructions, model, tools, limits, knowledge base and memory become one versioned entity, and the app shrinks to one Responses call (`POST /v3/router/responses`, the one agent endpoint).
 
 ## The one concept to understand first
 
@@ -32,26 +30,20 @@ r = orq.responses.create(model="agent/ws-refund-agent", input="Refund ord_a2 ple
 # r.output: function_call (ws-lookup_order), orq:ws-lookup_order (its result), ..., message (the answer)
 ```
 
-The other option is a **function tool**: orq runs the model, your code runs the tool. The response then stops at a `function_call` item and you continue the chain yourself. That is the hybrid method (step 2b), for tools that must touch your own systems:
-
-```python
-r = orq.responses.create(model="agent/ws-refund-agent-function", input="Refund ord_a2 please")
-call = r.output[0]                                   # type=function_call, name, arguments, call_id
-result = dispatch(store, call.name, json.loads(call.arguments))
-r = orq.responses.create(
-    model="agent/ws-refund-agent-function",
-    previous_response_id=r.id,                       # server-side state, no history resent
-    input=[{"type": "function_call_output", "call_id": call.call_id, "output": json.dumps(result)}],
-)
-```
+| | Code tool | Function tool |
+|---|---|---|
+| Who runs it | orq | your code |
+| Response | one finished turn | stops at a `function_call`; you continue with `previous_response_id` |
+| Name style | `ws-lookup_order` (underscore) | `ws-lookup-order` (hyphen) |
+| Use when | logic can live in orq | tool must reach your database or private API (step 2b) |
 
 ![Diagram: the Responses API tool loop for function tools. Your app calls responses.create on agent/ws-refund-agent-function; the agent runs the model and returns a function_call item with a call_id; your app executes it with tools.dispatch and sends a function_call_output with previous_response_id; the loop repeats until a message item with a trace id comes back.](assets/responses-tool-loop.png)
 
-Match on `call_id`, not `id`. Server-side tools (memory, advisor, `current_date`) also emit a `function_call` item, followed by an `orq:<tool>` item carrying the result; those are not yours to answer. Every call returns `telemetry.trace_id`.
+Function-tool loop: match on `call_id`, not `id`. Server-side tools also emit a `function_call` item followed by an `orq:<tool>` result item; do not answer those. Every call returns `telemetry.trace_id`.
 
 ## Steps
 
-Open [`modules/managed-agents/run.py`](https://github.com/orq-ai/orq-workshop/blob/main/modules/managed-agents/run.py). `run_agent` has one `TODO`, and steps 3 to 8 one each. Step 2b (function tools) is in the solution only. The solution is on the [`solution` branch](https://github.com/orq-ai/orq-workshop/blob/solution/modules/managed-agents/run.py). The steps follow the [Run Agents](https://docs.orq.ai/ai-studio/ai-engineering/run-agents) docs page: every call is shown in Python, and where it fits, as curl and as the `orq` CLI, all three against the same `POST /v3/router/responses`.
+Open [`modules/managed-agents/run.py`](https://github.com/orq-ai/orq-workshop/blob/main/modules/managed-agents/run.py). `run_agent` has one `TODO`, and steps 3 to 8 one each. Step numbers match `run.py`. Step 2b is in the solution only (trainer talk). The solution is on the [`solution` branch](https://github.com/orq-ai/orq-workshop/blob/solution/modules/managed-agents/run.py). Calls are shown in Python; curl and CLI twins are in step 2 and in the optional section.
 
 ### Step 1 · Inspect the agent
 
@@ -71,12 +63,12 @@ approval : tool_approval_required=respect_tool
 tools    : [('code', 'ws-lookup_order', 'FATJ21'), ('code', 'ws-issue_refund', 'TC5FDV'), ('code', 'ws-get_policy', 'HF132Z'), ('retrieve_knowledge_bases', 'Retrieve Knowledge Bases', '55XZ86'), ('query_knowledge_base', 'Query Knowledge Base', 'X018W4')]  (action_type, key, id suffix: the READ shape)
 kb       : [{'knowledge_id': '01M52HK6ZJ0PD67CET6J0VMSAX'}]
 memory   : []
-patch    : rejected, ValueError: Could not find discriminator field type in {'id': '01M52HK9EHPWJGG12SK…
-write    : settings.tools = [{'type': 'code', 'key': 'ws-lookup_order'}, ...]
 next     : open Agents > ws-refund-agent in the Studio; the Versions tab is used in step 8
 ```
 
-Reads and writes have different shapes. A GET returns tools as `{action_type, id, key, requires_approval}`; a create or update wants `{"type": "code", "key": "ws-lookup_order"}`. Inline tool schemas are rejected: register the tool once (`orq tools create`), then reference it by key. The model sees the key as the tool name, which is why the code tools use underscores. Open the agent in the Studio (**Agents** > `ws-refund-agent`): the same instructions, the tool list, the limits, and a **Versions** tab.
+Reads and writes differ: GET returns `{action_type, id, key, ...}`, create/update wants `{"type": "code", "key": "ws-lookup_order"}`. Register a tool once (`orq tools create`), reference it by key; the model sees the key as the tool name. Studio: **Agents** > `ws-refund-agent` shows instructions, tools, limits and **Versions**.
+
+Sample output is from an earlier run; your ids and costs differ. `luna` is the nickname of the workshop's default model, `openai/gpt-6-luna`.
 
 ### Step 2 · Invoke it: Python SDK, curl, CLI
 
@@ -100,7 +92,7 @@ The CLI:
 $ orq responses create --model agent/ws-refund-agent --input '"Refund ord_a2 please, the dock does not fit."' -o json
 ```
 
-All three return the same response object: `id`, `status: completed`, `output[]` and `telemetry.trace_id`. Because the tools are code tools, that one response already holds the whole turn: a `function_call` item per tool call, the `orq:<tool>` item with its result, and the final `message`. `run_agent` is a single call that reads the tool names from the output.
+All three return the same object: `id`, `status`, `output[]`, `telemetry.trace_id`. With code tools one response holds the whole turn: a `function_call` item per tool call, its `orq:<tool>` result, and the final `message`.
 
 ```text
 ── Step 2 · Invoke it ─────────────────────────────────
@@ -112,15 +104,11 @@ trace    : 744e2c5fa451cb225ef6898b661d5842
 next     : run `orq traces conversation 744e2c5fa451cb225ef6898b661d5842`; the spans show each tool call orq ran
 ```
 
-`requests : 1` is because the seeded agent uses code tools, so orq runs the whole tool loop inside one request; the function-tool variant in step 2b takes four.
+`requests : 1`: code tools run the whole loop inside one request (step 2b takes four). The trace has an `agent.response` span, model `chat` spans and one span per tool call; `orq traces conversation <trace>` shows the customer's view. Code tools reset orders on every call, so refunds are not remembered.
 
-The trace has an `agent.response` span, the `chat` spans of the model and one span per tool call. `orq traces conversation <trace>` renders the conversation as the customer saw it. The code tools start from the same orders on every call, so a refund is not remembered between calls.
+### Step 2b · Function tools your code runs (trainer talk)
 
-If a model confirms the order first and waits ("Would you like to proceed?"), the turn ends with two tool calls and no refund. The fixed instructions say the request is the confirmation; a prompt that asks for one needs a second turn before `issue_refund` shows up.
-
-### Step 2b · Hybrid: function tools your code runs
-
-`ws-refund-agent-function` is the same agent with the three tools registered as function tools (`ws-lookup-order`, ...). orq runs the model, your process runs the tools. The solution's `run_function_agent` is the loop from the diagram above: execute each `function_call` with `tools.dispatch`, send a `function_call_output` keyed on `call_id`, continue with `previous_response_id`, until a message comes back. One request per round, one trace each; the last trace's thread view is the whole conversation.
+`ws-refund-agent-function` has the same tools as function tools. The solution's `run_function_agent` runs the loop in the diagram: execute each `function_call` with `tools.dispatch`, send a `function_call_output` keyed on `call_id`, continue with `previous_response_id`. One request and one trace per round.
 
 ```text
 ── Step 2b · Hybrid: function tools your code runs ────
@@ -139,41 +127,15 @@ $ curl -X POST https://my.orq.ai/v3/router/responses \
        "input": [{"type": "function_call_output", "call_id": "call_...", "output": "{\"ok\": true, \"order\": {...}}"}]}'
 ```
 
-Pick function tools when the tool must reach something only your code can reach (your database, a private API) or needs your own approval step; pick code tools when the logic can live in orq.
-
-### Step 3 · Stream
-
-`stream=True` returns an event stream; from curl it is `"stream": true` with `-N`. Text arrives as `response.output_text.delta` events; a `function_call` arrives as `response.function_call_arguments.delta` and `.done`, and the complete item on `response.output_item.done`. A prompt the agent answers with a tool call streams no text at all (luna fetches the policy for "what is the refund window?"), so the step asks something the agent answers by itself.
-
-```bash
-$ curl -N -X POST https://my.orq.ai/v3/router/responses \
-  -H "Authorization: Bearer $ORQ_API_KEY" -H "Content-Type: application/json" \
-  -d '{"model": "agent/ws-refund-agent", "input": "Say hello in one sentence.", "stream": true}'
-```
-
-| Event | When | Key field |
-|---|---|---|
-| `response.created` | stream opens | `id`, the `previous_response_id` for the next turn |
-| `response.output_text.delta` | each text chunk | `delta` |
-| `response.output_text.done` | text complete | `text` |
-| `response.output_item.done` | an output item is complete | `item`, the full `function_call` when it is one |
-| `response.completed` | agent finished | `response.status` |
-| `response.failed` | error | `response.error` |
-
-```text
-── Step 3 · Stream ────────────────────────────────────
-events   : 17
-first    : token at 1.05s
-tokens   : ['Hello', '!', ' How', ' can', ' I', ' help']
-text     : Hello! How can I help you today?
-next     : the first token arrived well before the full text; that is what a chat UI renders
-```
-
-The CLI's `--stream` flag does not work in this version: `orq responses create ... --stream` fails with `Not sure how to unmarshal text/event-stream`, so stream with the curl form above. (`orq agents stream` still exists; it speaks the older A2A shape and the SDK marks it deprecated.)
-
 ### Step 4 · Variables, metadata, identity, thread
 
-Four request fields that change nothing in the agent and everything in what you can find later. `variables` fill `{{placeholders}}` in the instructions and in the input; the seeded instructions have none, so this step puts one in the input. `metadata` is free-form string pairs, echoed on the response and stored on the trace. `identity` and `thread` are not echoed; they land on the trace as `identity_id` and `thread_id`, which is what groups traces into customers and conversations in the Studio.
+Four request fields, as in tracing step 2 plus `variables`:
+
+| Field | Effect |
+|---|---|
+| `variables` | fills `{{placeholders}}` (here in the input) |
+| `metadata` | string pairs, echoed and stored on the trace |
+| `identity`, `thread` | not echoed; land on the trace as `identity_id`, `thread_id` |
 
 ```python
 tagged = orq.responses.create(
@@ -209,11 +171,61 @@ trace    : dc72f5ee97761c3ca3776d0e3d565cea
 next     : orq traces get dc72f5ee97761c3ca3776d0e3d565cea -o json | jq '.trace | {identity_id, thread_id, metadata: .attributes.metadata}'
 ```
 
-Metadata values must be strings (a number is a 400). A variable can also be a secret, `{"secret": true, "value": "..."}`: it is passed to platform tools and redacted from traces. To put placeholders in the agent itself, see the Build Agents docs on variables and templates.
+Metadata values must be strings (a number is a 400).
+
+### Step 8 · Versions and `@version` routing
+
+`orq.agents.update(agent_key=, ..., version_increment="minor", version_description="...")` publishes a version. Invoke a pinned version with `agent/<key>@<version>`, an environment with `agent/<key>@<environment>`; no suffix means `latest`.
+
+```text
+── Step 8 · Versions and @version routing ─────────────
+version  : bumped ws-refund-agent to v1.1.0
+call     : agent/ws-refund-agent@1.0.0      ok, trace c4164efea735ad177f2d39be8558aefd
+call     : agent/ws-refund-agent@1.1.0      ok, trace eeae2eb23978fc60ca82858b9b7d33c5
+call     : agent/ws-refund-agent@latest     ok, trace 59778bff93a1d71c10d6b0307cebb953
+call     : agent/ws-refund-agent@production version @production not found for agent ws-refund-agent
+next     : assign the production environment in Agents > ws-refund-agent > Versions, rerun, and @production resolves
+```
+
+Optional: assign `production` in **Agents** > `ws-refund-agent` > **Versions** > environment menu, rerun, and `@production` resolves. The bump changes only the description; the solution skips it on re-runs.
+
+## Optional / homework
+
+Skip in the room. Step numbers match `run.py`.
+
+### Step 3 · Stream
+
+`stream=True` returns an event stream; from curl it is `"stream": true` with `-N`. Text arrives as `response.output_text.delta` events; a `function_call` arrives as `response.function_call_arguments.delta` and `.done`, and the complete item on `response.output_item.done`. A prompt the agent answers with a tool call streams no text at all, so the step asks something the agent answers by itself.
+
+```bash
+$ curl -N -X POST https://my.orq.ai/v3/router/responses \
+  -H "Authorization: Bearer $ORQ_API_KEY" -H "Content-Type: application/json" \
+  -d '{"model": "agent/ws-refund-agent", "input": "Say hello in one sentence.", "stream": true}'
+```
+
+| Event | When | Key field |
+|---|---|---|
+| `response.created` | stream opens | `id`, the `previous_response_id` for the next turn |
+| `response.output_text.delta` | each text chunk | `delta` |
+| `response.output_text.done` | text complete | `text` |
+| `response.output_item.done` | an output item is complete | `item`, the full `function_call` when it is one |
+| `response.completed` | agent finished | `response.status` |
+| `response.failed` | error | `response.error` |
+
+```text
+── Step 3 · Stream ────────────────────────────────────
+events   : 17
+first    : token at 1.05s
+tokens   : ['Hello', '!', ' How', ' can', ' I', ' help']
+text     : Hello! How can I help you today?
+next     : the first token arrived well before the full text; that is what a chat UI renders
+```
+
+The CLI's `--stream` flag does not work in this version: `orq responses create ... --stream` fails with `Not sure how to unmarshal text/event-stream`, so stream with the curl form above. (`orq agents stream` still exists; it speaks the older A2A shape and the SDK marks it deprecated.)
 
 ### Step 5 · Continue a conversation
 
-`previous_response_id` is not only for tool results. Send it with a new user message and the agent answers with the whole conversation in context, server-side, nothing resent. Any stored response can be fetched again with `orq.responses.get`, and `background=True` returns at once with `status: queued`, so that same `get` doubles as polling.
+Send `previous_response_id` with a new user message: the agent answers with the conversation in context, nothing resent. `orq.responses.get` refetches a response; `background=True` returns `status: queued`, so `get` doubles as polling.
 
 ```python
 first = run_agent("ws-refund-agent", "Refund ord_a2 please, the dock does not fit.")
@@ -244,7 +256,7 @@ next     : orq responses get resp_01M52HM5PHDNM9BKEB9PV07KXC -o json | jq '.outp
 
 ### Step 6 · Control tool calls
 
-`tool_choice` steers the agent's own tools: `"none"` forbids them, `"required"` forces at least one, `{"type": "function", "name": "ws-get_policy"}` forces a named one (the tool key). A `tools` array in the request is accepted, echoed and ignored on an `agent/` call: an agent's tools come from its configuration, MCP and HTTP tools included ([MCP servers and gateway](https://orq-ai.github.io/orq-workshop/modules/mcp-gateway/), [Advisor and sidekick](https://orq-ai.github.io/orq-workshop/modules/advisor-and-sidekick/)). Built-in tools (`orq:current_date` in SDK 4.14, `orq:datetime` in the docs) follow the same rule: attach them to the agent.
+`tool_choice` steers the agent's own tools: `"none"` forbids them, `"required"` forces at least one, `{"type": "function", "name": "ws-get_policy"}` forces a named one (the tool key). A `tools` array in the request is accepted, echoed and ignored on an `agent/` call: an agent's tools come from its configuration, MCP and HTTP tools included ([MCP gateway](https://orq-ai.github.io/orq-workshop/modules/mcp-gateway/)). Built-in tools (`orq:current_date` in SDK 4.14, `orq:datetime` in the docs) follow the same rule: attach them to the agent.
 
 ```python
 orq.responses.create(model="agent/ws-refund-agent", input="Refund ord_a2 please, the dock does not fit.", tool_choice="none")
@@ -288,22 +300,6 @@ next     : open trace 2; expect retrieve_memory_stores and query_memory_store sp
 
 Two things the solution does deliberately. The store key is `ws_refund_memory`: memory store keys must match `^[A-Za-z]([A-Za-z0-9]*([._][A-Za-z0-9]+)*)?$`, so the `ws-` prefix is not allowed. And the memory goes on a copy, `ws-refund-agent-memory`, not on `ws-refund-agent`: once an agent has memory tools, every call without `memory.entity_id` is a `400 Memory entity ID is required`, which would break every other module that invokes `agent/ws-refund-agent`. The copy is built from the same code tools. Check the store: `orq memory-stores list-memories ws_refund_memory`.
 
-### Step 8 · Versions and `@version` routing
-
-`orq.agents.update(agent_key=, ..., version_increment="minor", version_description="...")` publishes a version. Invoke a pinned version with `agent/<key>@<version>`, an environment with `agent/<key>@<environment>`; no suffix means `latest`.
-
-```text
-── Step 8 · Versions and @version routing ─────────────
-version  : bumped ws-refund-agent to v1.1.0
-call     : agent/ws-refund-agent@1.0.0      ok, trace c4164efea735ad177f2d39be8558aefd
-call     : agent/ws-refund-agent@1.1.0      ok, trace eeae2eb23978fc60ca82858b9b7d33c5
-call     : agent/ws-refund-agent@latest     ok, trace 59778bff93a1d71c10d6b0307cebb953
-call     : agent/ws-refund-agent@production version @production not found for agent ws-refund-agent
-next     : assign the production environment in Agents > ws-refund-agent > Versions, rerun, and @production resolves
-```
-
-Environments are assigned in the Studio: **Agents** > `ws-refund-agent` > **Versions** > the version's environment menu > `production`. Do it now and re-run: `@production` resolves. The bump changes only the description, so the agent behaves the same; the solution skips it on re-runs.
-
 ### Step 9 · The same from the CLI
 
 Every step above has a CLI twin, all on `orq responses create --model agent/<key>`: `--variables k=v`, `--metadata k=v`, `--identity`, `--thread`, `--previous-response-id`, `--tool-choice`, `--memory`, `--background`, and `orq responses get <id>`; streaming is the exception, use curl (step 3). What the CLI adds is the trace search:
@@ -312,6 +308,7 @@ Every step above has a CLI twin, all on `orq responses create --model agent/<key
 $ orq responses create --model agent/ws-refund-agent --input '"One sentence: what is the refund window?"' -o json | jq '{trace: .telemetry.trace_id, text: .output[0].content[0].text}'
 $ orq traces search --from 5m --to now -o json | jq '.data[] | select(.name == "ws-refund-agent") | .trace_id' | head -3
 ```
+
 
 ## Proof
 
@@ -332,44 +329,31 @@ Use the build-agent skill to create an agent `ws-refund-agent-v2` in path `orq-w
 ## Done when
 
 - [ ] `run.py` completes a refund in one request with `tools=['ws-lookup_order', 'ws-get_policy', 'ws-issue_refund']`, and `orq traces conversation <trace>` shows the answer
-- [ ] A stream printed its first token before the full answer
 - [ ] The step 4 response echoes `variables` and `metadata`, and `orq traces get` shows `identity_id` and `thread_id`
-- [ ] Turn 2 answered `89` from `previous_response_id` alone, and `orq responses get` returned the same response
-- [ ] `tool_choice="none"` produced a `message` and no `function_call`
-- [ ] `orq memory-stores list-memories ws_refund_memory` lists an entity with one document, and turn 2 recalled the name
 - [ ] `orq agents retrieve ws-refund-agent -o json | jq .version` is `1.1.0` and `@1.0.0` still answers
-- [ ] You can say when a tool should be a code tool and when a function tool, and which output item types a function-tool loop must answer and which it must not
+- [ ] You can say when a tool should be a code tool and when a function tool
+
+Optional: a stream printed its first token early; turn 2 answered `89` from `previous_response_id`; `tool_choice="none"` produced no `function_call`; `ws_refund_memory` holds one document.
 
 ## Gotchas
 
 - `orq agents get` does not exist; it is `orq agents retrieve <key>`.
 - Each `responses.create` is a new trace, also with `previous_response_id`. Search by agent name, or pass `thread={"id": ...}` to group them in the thread view.
-- `tool_approval_required` and `requires_approval` exist on the agent, but through the Responses API they change nothing: function tools always come back to you (you are the approval), and code tools simply run, and a server-side tool with `requires_approval: true` still ran in our test. See [`stretch_factor7.py`](https://github.com/orq-ai/orq-workshop/blob/solution/modules/managed-agents/stretch_factor7.py).
-- The agent's attached knowledge base (`ws-refund-policy`) is rarely searched in these traces; the agent uses `ws-get_policy`. The knowledge-base module covers why, and what retrieval looks like.
-- `orq.agents.responses.create(agent_key=, message=, task_id=)` still works but the SDK marks it deprecated, and the docs now list every `/v2/agents` invoke endpoint (`task`, `stream-task`, `run`) as deprecated. Use `orq.responses.create(model="agent/<key>")`.
-- `metadata` values must be strings. `identity` and `thread` are not echoed on the response; look for them on the trace.
+- `tool_approval_required` and `requires_approval` change nothing through the Responses API: function tools always come back to you, code tools run.
+- The attached knowledge base (`ws-refund-policy`) is rarely searched here; the agent uses `ws-get_policy`.
+- Use `orq.responses.create(model="agent/<key>")`; the `/v2/agents` invoke endpoints are deprecated.
 
 More, including SDK and CLI version notes: [Known issues](https://orq-ai.github.io/orq-workshop/reference/known-issues/).
 
-## New in orq.ai 4.15 and 4.16
-
-MCP servers are their own section in the Agent builder instead of a tool type, and `orq:subagent` and `orq:advisor` are server tools you add to `tools` ([release 4.15](https://docs.orq.ai/changelog/release-4-15)). Every model call in an Agent run records the Agent version that produced it, so automations can target it without custom metadata ([release 4.16](https://docs.orq.ai/changelog/release-4-16)).
-
-## Go further
-
-- The advisor-and-sidekick module: advisor and sidekick on a copy of this agent, with the nested spans (`advisor` > `chat gpt-5.6-sol`, `sidekick` > `chat gpt-5.4-nano`) and what each costs.
-- [`stretch_factor7.py`](https://github.com/orq-ai/orq-workshop/blob/solution/modules/managed-agents/stretch_factor7.py): a human gate in the tool loop plus an `escalate_to_human` tool, on `ws-refund-agent-approval`. Above the limit the agent opens ticket `HR-ord_a6-0001` instead of writing "we will route you".
-
 ## End state
 
-The refund agent invoked through the Responses API from Python, curl and the CLI, with orq running its tools, a function-tool twin whose tools your code runs, streamed, carrying variables and metadata, continued across turns, tool calls steered with `tool_choice`, given memory, versioned and pinned by `@version`, all in your workspace under the `ws-` prefix (`make reset-workspace` removes them). Next: [Failure analysis](https://orq-ai.github.io/orq-workshop/modules/failure-analysis/).
+The refund agent invoked through the Responses API from Python, curl and the CLI with orq running its tools, carrying variables, metadata, identity and thread, and pinned by `@version`, all in your workspace under the `ws-` prefix (`make reset-workspace` removes them). Next: [Smart routing](https://orq-ai.github.io/orq-workshop/modules/smart-routing/).
 
 ## Official docs
 
 - [Run agents](https://docs.orq.ai/ai-studio/ai-engineering/run-agents)
 - [Responses API](https://docs.orq.ai/ai-gateway/features/responses-api)
 - [Memory stores](https://docs.orq.ai/ai-studio/ai-engineering/memory-stores)
-- [Advisor and Sidekick](https://docs.orq.ai/ai-studio/cookbooks/common-architecture/advisor-and-sidekick)
 - [Build agents](https://docs.orq.ai/ai-studio/ai-engineering/build-agents)
 - [Create tools](https://docs.orq.ai/ai-studio/ai-engineering/create-tools)
 - [Create response API](https://docs.orq.ai/reference/responses/create-response)

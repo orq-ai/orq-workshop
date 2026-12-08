@@ -54,7 +54,7 @@ On orq.ai evaluators, datasets and experiments are Studio entities. An evaluator
 ## Practice it
 
 - [Evaluators and experiments](../modules/evaluators-and-experiments.md) (core path): one evaluator per failure mode, the dataset, the experiment
-- [Agent simulation](../modules/simulation.md) (core path)
+- [Simulation](../modules/simulation.md) (core path)
 - [Red teaming](../modules/red-teaming.md)
 
 ## For leaders

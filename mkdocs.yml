@@ -163,7 +163,7 @@ nav:
               - Agent design: modules/managed-agents/solution-design.md
               - Build: modules/managed-agents.md
           - Knowledge base and RAG: modules/knowledge-base.md
-          - MCP servers and gateway: modules/mcp-gateway.md
+          - MCP gateway: modules/mcp-gateway.md
           - Advisor and sidekick: modules/advisor-and-sidekick.md
       - Route and protect:
           - Gateway: modules/gateway.md
@@ -182,7 +182,7 @@ nav:
           - Evaluators and experiments:
               - Run: modules/evaluators-and-experiments.md
               - Prove your fix: modules/evaluators-and-experiments/prove-your-fix.md
-          - Agent simulation:
+          - Simulation:
               - Concepts: modules/simulation/concepts.md
               - Run: modules/simulation.md
           - Red teaming: modules/red-teaming.md

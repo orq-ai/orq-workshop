@@ -53,7 +53,7 @@
   <rect x="912" y="128" width="56" height="24" rx="4" class="tag-box"/>
   <text x="940" y="146" text-anchor="middle" class="tag">GRD</text>
   <text x="1064" y="200" text-anchor="middle" class="name">Input guardrails</text>
-  <text x="1064" y="232" text-anchor="middle" class="sub">secret · pii · CEL rule</text>
+  <text x="1064" y="232" text-anchor="middle" class="sub">secret · pii · rule</text>
   <text x="1064" y="256" text-anchor="middle" class="sub">judge · never rewrite</text>
   <!-- Node: Provider (external) -->
   <rect x="1616" y="112" width="224" height="160" rx="16" class="mask"/>

@@ -4,7 +4,7 @@
 
 **Smart Router.** A workspace entity with a pool of 2 to 50 models and a profile (quality, balanced, cost). Called like a model: `<workspace>@orq/<key>`. Picks a model per request from an intelligence index. [Docs](https://docs.orq.ai/ai-gateway/smart-router)
 
-**Routing rule.** A CEL expression over request attributes that replaces the requested model, fallbacks or load balancer at the gateway. Applies to any caller. [Docs](https://docs.orq.ai/ai-gateway/configuration/routing-rules)
+**Routing rule.** A condition over request attributes (for example `metadata["tier"] == "free"`) that replaces the requested model, fallbacks or load balancer at the gateway. Applies to any caller. [Docs](https://docs.orq.ai/ai-gateway/configuration/routing-rules)
 
 **Guardrail.** An evaluator (LLM or Python) with a pass condition, run on input or output of a gateway call or agent turn. A failed guardrail blocks with HTTP 422. **System guardrails** are the built-in PII Detection and Secret Detection. **Guardrail rule** attaches guardrails and plugins to matching requests. [Docs](https://docs.orq.ai/ai-gateway/configuration/guardrails)
 
