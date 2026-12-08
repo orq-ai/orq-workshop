@@ -22,7 +22,7 @@ PROJECT_ID = project_id(orq)
 if PROJECT_ID is None:
     raise SystemExit(f"ORQ_PROJECT={settings.project!r} matches no project; a rule without project_id is workspace-wide")
 ROUTER_KEY = settings.key("refund-router")
-POOL: list[str] = []  # TODO: 3 to 4 enabled models, e.g. openai/gpt-6-luna, openai/gpt-6.1-terra, openai/gpt-6.2-sol, openai/gpt-6.2-astra
+POOL: list[str] = []  # TODO: 3 to 4 enabled models; settings.model_pool holds the workshop's pool (MODEL_POOL in .env)
 COST_PROFILE = "SMART_ROUTER_PROFILE_COST"
 QUALITY_PROFILE = "SMART_ROUTER_PROFILE_QUALITY"
 MODEL_SPAN_TYPES = ("span.chat_completion", "span.responses")  # chat completions vs Responses endpoint
@@ -123,7 +123,7 @@ def step_3_routing_rule() -> None:
     if not cel:
         print("TODO     : fill in `cel`, create the rule, send a tagged call and read model_used(), then rerun")
     print(f"cel      : {cel!r}")
-    print("target   : openai/gpt-6-luna")
+    print(f"target   : {settings.model}")
     print("next     : open the tagged trace; a span.load_balancer span records the rule's target")
 
 
