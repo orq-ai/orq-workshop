@@ -4,7 +4,7 @@ Local sources (gitignored, in `.context/`): `december-portal-prep-notes.md` (pre
 
 ## The order, and why
 
-Components first, interfaces second. The CLI and MCP server reach the same objects as the Studio (agents, tools, routers, budgets, traces, evaluators), so once the objects are clear every command maps onto one. The morning is slides plus short Studio demos; nobody types until the setup module before lunch.
+Components first, interfaces second. The CLI and MCP server reach the same objects as the Studio (agents, tools, routers, budgets, traces, evaluators), so once the objects are clear every command maps onto one. The morning is slides plus short Studio demos, then 40 minutes to try the same objects in the Studio themselves. The CLI, the MCP server and coding agents start after lunch, with the setup module.
 
 This group is AI-forward and asked for headless-first. Keep each morning block short, demo live, and skip LLM basics and model parameters.
 
@@ -37,7 +37,7 @@ Failure analysis is dropped. The evaluators module runs on the seeded `ws-refund
 
 ## What to cut when the room runs slow
 
-1. Simulation: give its 30 minutes to the build block.
+1. Simulation: give its 25 minutes to the build block.
 2. Smart routing: show the routing rule only, skip the Smart Router step.
 
 ## After the session

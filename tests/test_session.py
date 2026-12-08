@@ -25,3 +25,8 @@ def test_run_of_show_commands_use_module_slugs():
                 text = run_of_show(folder, day=None if days == [None] else i)
                 assert not re.search(r"make m\d\d", text), folder
                 assert "modules/0" not in text and "modules/1" not in text, folder
+
+
+def test_dated_public_page_shows_start_and_end_times():
+    table = run_of_show(ROOT / "sessions" / "december-portal", docs=True)
+    assert "| 09:00–09:20 | 20 |" in table and "| 17:15–17:30 | 15 |" in table
