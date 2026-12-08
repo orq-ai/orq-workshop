@@ -4,11 +4,19 @@ The day runs 09:00 to 17:30. In the morning the trainer shows each component of 
 
 Before the afternoon: get your API key and seat prefix from the onboarding site, then clone this repo.
 
-Coding agent: install [OpenCode](https://opencode.ai) or [Codex](https://github.com/openai/codex). The training workspace runs on OpenAI models only, and Claude Code can't use OpenAI models through the gateway. With OpenCode, check it works with:
+Coding agent: the training workspace pays for OpenAI models only. Pick one:
 
-```bash
-orq launch opencode --model openai/gpt-6-luna -- run "Reply with the single word ok"
-```
+- Claude Code on your own Claude subscription. Orq traces the calls, and your subscription pays for them:
+
+    ```bash
+    orq launch claude --subscription -- -p "Reply with the single word ok"
+    ```
+
+- [OpenCode](https://opencode.ai) or [Codex](https://github.com/openai/codex) on an OpenAI model, billed to the workspace:
+
+    ```bash
+    orq launch opencode --model openai/gpt-6-luna -- run "Reply with the single word ok"
+    ```
 
 | Time | Min | Block | You run | You leave with |
 |---|---|---|---|---|
