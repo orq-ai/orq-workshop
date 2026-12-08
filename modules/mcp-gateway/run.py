@@ -14,7 +14,9 @@ Without it the run falls back to a public no-auth MCP server (DeepWiki) so every
 produces real output.
 
 Run it with `uv run python modules/mcp-gateway/run.py` (or `make module M=mcp-gateway`), with
-`make mcp-server` running in another terminal for step 1.
+`make mcp-server` running in another terminal for step 1. Steps 2 and 3 (and `--cleanup` of the
+server and gateway) run on your `orq auth login` session: a project-scoped API key gets 403 on
+MCP servers and gateways. Steps 4 and 5 use the API key.
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
-from app.refund_agent.client import make_orq
+from app.refund_agent.client import make_admin_orq, make_orq
 from app.refund_agent.config import settings
 
 LOCAL_URL = "http://127.0.0.1:8000/mcp"
@@ -47,6 +49,7 @@ SAMPLE_CALL = {
 HIDDEN_CALL_ARGS = {"repoName": "x/y", "question": "?", "order_id": "ord_a2", "reason": "x"}
 
 orq = make_orq()
+admin = make_admin_orq()  # MCP servers and gateways answer 403 to the project API key; the `orq auth login` session can
 SERVER_KEY = settings.key("refund-mcp")
 GATEWAY_KEY = settings.key("refund-gateway")
 AGENT_COPY_KEY = settings.key("refund-agent-mcp")
@@ -54,11 +57,11 @@ STUDIO_GATEWAY = f"AI Gateway > MCP Portal > MCP Gateway > {GATEWAY_KEY}"
 
 
 def rest_get(path: str, **params: Any) -> dict[str, Any]:
-    """One authenticated GET against the REST API, for the fields the SDK models drop."""
+    """One GET against the REST API on the `orq auth login` session, for the fields the SDK models drop."""
     response = httpx.get(
         f"{settings.base_url}{path}",
         params=params,
-        headers={"Authorization": f"Bearer {settings.api_key}"},
+        headers={"Authorization": f"Bearer {settings.session_bearer()}"},
         timeout=30,
     )
     response.raise_for_status()
@@ -131,7 +134,7 @@ def step_2_register_server() -> Any:
         print("note     : MCP_SERVER_URL is empty: using the public DeepWiki server as a stand-in for app/mcp_server.py")
     server_id = rest_id("mcp-servers", SERVER_KEY)
     if server_id is None:
-        orq.mcp_servers.create(
+        admin.mcp_servers.create(
             key=SERVER_KEY,
             display_name="Refund tools (workshop)",
             description="app/mcp_server.py, or a public stand-in when MCP_SERVER_URL is empty",
@@ -140,7 +143,7 @@ def step_2_register_server() -> Any:
             default_tool_exposure={"mode": "MCP_TOOL_EXPOSURE_MODE_ALL"},
         )
         server_id = rest_id("mcp-servers", SERVER_KEY)
-    orq.mcp_servers.sync(id=server_id)
+    admin.mcp_servers.sync(id=server_id)
     server = rest_get(f"/v2/mcp-servers/{server_id}")  # raw: tool ids live in `_id`
     server = server.get("mcp_server", server)
     sync_state = server.get("sync_state") or {}
@@ -174,7 +177,7 @@ def step_3_gateway(server: Any) -> Any:
     print("── Step 3 · Create the gateway with two exposed tools ──")
     gateway_id = rest_id("mcp-gateways", GATEWAY_KEY)
     if gateway_id is None:
-        gateway = orq.mcp_gateways.create(
+        gateway = admin.mcp_gateways.create(
             key=GATEWAY_KEY,
             display_name="Refund gateway (workshop)",
             description="Two read-only refund tools. issue_refund stays behind the gateway.",
@@ -183,7 +186,7 @@ def step_3_gateway(server: Any) -> Any:
         ).mcp_gateway
         gateway_id = rest_id("mcp-gateways", GATEWAY_KEY)
     else:
-        gateway = orq.mcp_gateways.update(
+        gateway = admin.mcp_gateways.update(
             id=gateway_id, server_links=[link], mode="MCP_GATEWAY_MODE_DIRECT"
         ).mcp_gateway
     gateway.id = gateway_id  # the SDK model drops `_id`; the CLI call below needs it
@@ -298,10 +301,10 @@ def step_5_agent_copy(server: Any) -> None:
 def cleanup() -> None:
     print("── Cleanup ────────────────────────────────────────────")
     if gateway_id := rest_id("mcp-gateways", GATEWAY_KEY):
-        orq.mcp_gateways.delete(id=gateway_id)
+        admin.mcp_gateways.delete(id=gateway_id)
         print(f"deleted  : gateway {GATEWAY_KEY}")
     if server_id := rest_id("mcp-servers", SERVER_KEY):
-        orq.mcp_servers.delete(id=server_id)
+        admin.mcp_servers.delete(id=server_id)
         print(f"deleted  : server {SERVER_KEY}")
     try:
         orq.agents.delete(agent_key=AGENT_COPY_KEY)
