@@ -4,7 +4,8 @@ Tools leak. A coding agent that can look up orders can also refund them if both 
 the same server. The MCP Portal puts a governed endpoint between the client and the upstream
 server: one URL, an allow-list per server, every call logged. Four steps: call the local MCP
 server, register it in the MCP Portal, create a gateway that exposes two of the three tools,
-consume the gateway with a Bearer key.
+consume the gateway with a Bearer key. Steps 2 and 3 run on your `orq auth login` session
+(a project-scoped API key gets 403 on MCP servers and gateways); step 4 uses the API key.
 
 Fill in the TODOs. The script runs as is; a step with an empty body prints what is missing.
 Start the local server first (`make mcp-server`, app/mcp_server.py on http://127.0.0.1:8000/mcp),
@@ -20,13 +21,13 @@ import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
-from app.refund_agent.client import make_orq
+from app.refund_agent.client import make_admin_orq
 from app.refund_agent.config import settings
 
 LOCAL_URL = "http://127.0.0.1:8000/mcp"
 PUBLIC_FALLBACK_URL = "https://mcp.deepwiki.com/mcp"  # public, no auth; stand-in while MCP_SERVER_URL is empty
 
-orq = make_orq()
+orq = make_admin_orq()  # MCP servers and gateways answer 403 to the project API key; the `orq auth login` session can
 SERVER_KEY = settings.key("refund-mcp")
 GATEWAY_KEY = settings.key("refund-gateway")
 
@@ -36,7 +37,7 @@ def rest_id(kind: str, key: str) -> str | None:
     response = httpx.get(
         f"{settings.base_url}/v2/{kind}",
         params={"limit": 100},
-        headers={"Authorization": f"Bearer {settings.api_key}"},
+        headers={"Authorization": f"Bearer {settings.session_bearer()}"},
         timeout=30,
     )
     return next((record.get("_id") for record in response.json().get("data", []) if record.get("key") == key), None)

@@ -28,7 +28,7 @@ VULNERABLE = (DATA_DIR / "vulnerable_instructions.md").read_text()
 PLUGIN: dict[str, Any] = {}          # TODO: {"id": "pii_redaction", "language": "en", "on_failure": "passthrough"}
 STRICT_ENTITIES: list[str] = []      # TODO: ["EMAIL_ADDRESS", "PHONE_NUMBER", "PERSON"]
 GUARDRAILS: list[dict[str, Any]] = []   # TODO: [{"id": GUARD_ID, "execute_on": "output"}]
-CEL = ""                             # TODO: 'metadata["channel"] == "ws-guardrails"'  (metadata is a map in rule CEL)
+CONDITION = ""                       # TODO: 'metadata["channel"] == "ws-guardrails"'  (metadata["channel"]; dot access is rejected)
 
 orq = make_orq()
 # ws-refund-limit-guard, looked up (or created) by key: evaluator ids change on every reseed, so never paste one.
@@ -145,7 +145,7 @@ def step_3_python_guardrail() -> str | None:
 
 # ── Step 4 · System guardrails and a rule that needs no request changes ──
 # orq_secret_detection ships with the workspace. A guardrail rule attaches orq_pii_detection by a
-# CEL match on request metadata, so the request itself carries no guardrail config.
+# rule condition on request metadata, so the request itself carries no guardrail config.
 def step_4_system_guardrails_and_rule() -> None:
     """Block a GitHub token with a system guardrail, then (TODO) guard tagged calls with a rule."""
     result, block = blocked_by_guardrail(lambda: chat(
@@ -160,8 +160,8 @@ def step_4_system_guardrails_and_rule() -> None:
     print(f"category : {(block or {}).get('failures', [{}])[0].get('categories')}")
 
     print("── Step 4b · A guardrail rule ─────────────────────────")
-    if not CEL:
-        print("TODO     : fill in CEL, create the rule with POST /v2/guardrail-rules (see the `solution` branch), then rerun")
+    if not CONDITION:
+        print("TODO     : fill in CONDITION, create the rule with POST /v2/guardrail-rules (see the `solution` branch), then rerun")
         return
     # TODO: create the rule (project_id from orq.projects.list, guardrails=[{"id": "orq_pii_detection", "execute_on": "input"}]),
     #       call chat(..., extra_body={"metadata": {"channel": "ws-guardrails"}}) with an email in the text, then disable and

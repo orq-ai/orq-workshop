@@ -186,6 +186,15 @@ class Settings:
             )
         return token
 
+    def session_bearer(self) -> str:
+        """The `orq auth login` token from `orq auth token`, ignoring ORQ_API_KEY. For the admin
+        endpoints (budgets, MCP servers and gateways, routing rules) that answer 403 to a
+        project-scoped API key. Call it per run, not per hour: the token lasts about an hour. Never log it."""
+        token = _cli_token(300)
+        if not token:
+            raise SystemExit("This step calls an admin endpoint and needs your `orq auth login` session: run `orq auth login`, then rerun.")
+        return token
+
     def studio_workspace(self) -> str:
         """Workspace key for Studio links: the OAuth session's active one when there is no API key
         (that is where the calls go), else ORQ_WORKSPACE."""
