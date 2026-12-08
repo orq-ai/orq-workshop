@@ -12,15 +12,19 @@ Failure analysis is dropped. The evaluators module runs on the seeded `ws-refund
 
 ## Reuse map (deck slide numbers)
 
-- Welcome: 9 (centrally governed, decentrally delivered), 13-15 (tool calling), 17 (client-portal agent example).
-- Gateway and smart router: 18 (gateway pillar), 19 (Smart Router), 22 (models, December 2026).
-- Observability: 33.
-- Agents: 37 (tool descriptions), 38 (design rules of thumb), 42 (single vs multi-agent), 43 (managed vs self-hosted: who runs the loop).
-- MCP: 44 (MCP Gateway).
-- Governance: 45 (governance pillar), 46 (budgets and keys), 47 (external customers: identity and budget per customer).
-- Quality: 49 (testing pyramid), 50 (runtime controls), 51 (guardrails vs evaluators), 53 (experiment do's and don'ts).
-- Studio hands-on: 58. Afternoon evaluator exercise: 59.
-- Backup: 106 (eight risks, eight owners), 128-129 (OWASP).
+The deck follows the schedule: a divider per block, then its slides. Breaks: 23, 39, 46.
+
+- Agenda: 3. Workspace access: 4.
+- Welcome: 5 (platform), 6 (centrally governed, decentrally delivered), 7-9 (tool calling), 10 (client-portal agent example).
+- Gateway and smart router: 11-14 (gateway pillar, Smart Router, models December 2026).
+- Observability: 15-17 (observability pillar, a client id on every call).
+- Agents: 18-22 (single vs multi-agent, managed vs self-hosted, tool descriptions, design rules of thumb).
+- MCP: 24-25 (MCP Gateway).
+- Governance: 26-29 (governance pillar, budgets and keys, external customers).
+- Quality: 30-35 (testing pyramid, runtime controls, guardrails vs evaluators, experiment do's and don'ts, simulation).
+- Studio hands-on: 36-38.
+- Afternoon: 40, then one card per module: setup 41, coding-agents 42, tracing 43, mcp-gateway 44, managed-agents 45, smart-routing 47, evaluators-and-experiments 48. Build 49, wrap-up 50, optional simulation 51.
+- Backup from 52: eight risks, eight owners (53), OWASP (54-55), then the rest of the master deck.
 
 ## Before the session
 
