@@ -5,32 +5,29 @@
 
 ## Starting point
 
-An orq.ai account, Python 3.11+, [uv](https://docs.astral.sh/uv/) and a terminal. Node.js only if you run your own tunnel in the knowledge base and alerts modules (`npx localtunnel`).
-Command: `make setup`. Time: 20 min.
+An orq.ai seat in the Buzzo project (invite email), Python 3.11+, [uv](https://docs.astral.sh/uv/), a terminal, this repo cloned.
+Command: `make module M=setup`. Time: 30 min.
 
 ## Goal
 
-A working `.env`, a green `orq doctor`, one traced call in your workspace.
-
+A working `.env`, a green `orq doctor`, one traced call in your workspace, your workspace entities seeded under your prefix.
 
 ## Why
 
-This workshop drives orq.ai from the terminal. The `orq` CLI is how we do it: it signs you in, manages your authentication key, and wires your coding agent to the same workspace.
+The `orq` CLI signs you in, mints the project-scoped key your code uses, and wires your coding agents to the same workspace.
 
 ## The one concept to understand first
 
-`orq` the CLI is not a wrapper around the API. It is the thing that signs you in, mints the project-scoped key your code uses, and connects the coding agents already on your machine (Claude Code, OpenCode, Pi, Codex, Kimi, Kilo) to the gateway, the orq.ai MCP server and the orq.ai skills. Every entity in the workspace is a subcommand you can script. Learn it once, use it in every module.
-
-It is open source: the binary you install below is built from [orq-ai/orq-cli](https://github.com/orq-ai/orq-cli), and every command is cataloged in the [CLI reference](https://docs.orq.ai/reference/cli).
+`orq` is not a wrapper around the API. It signs you in, mints the key your code uses, and connects your coding agents to the gateway, the orq.ai MCP server and the orq.ai skills. Every entity in the workspace is a subcommand. Source: [orq-ai/orq-cli](https://github.com/orq-ai/orq-cli), reference: [CLI docs](https://docs.orq.ai/reference/cli).
 
 ## Steps
 
 <div class="steps" markdown>
 
 1. Install the CLI and sign in.
-2. Pick a project and mint a key into this repo.
-3. Install the dependencies and run the four health checks.
-4. Look at the trace your first call left.
+2. Select the Buzzo project, mint a key, set your prefix.
+3. Install dependencies, run four checks (3a-3d), seed your entities (3e).
+4. Find the trace your first call left.
 5. Meet the sample app.
 
 </div>
@@ -54,42 +51,44 @@ active_workspace_key: <your-workspace>
 active_project_name: <your-project>
 ```
 
-Two other doors, and one command worth knowing:
+Also: `npm install -g @orq-ai/cli` (npm install), `orq update` (latest binary), `orq version` (CLI version and the orq API it was built against; a command in the docs but not in your binary usually means an older build).
+
+### Step 2 · Select the project, mint a key, set your prefix
 
 ```bash
-$ npm install -g @orq-ai/cli   # if you would rather have it from npm
-$ orq update                   # replace the binary with the latest
-$ orq version                  # the CLI version AND the orq API it was built against
-```
-
-That second line of `orq version` matters: when a command exists in the docs but not in your binary, the API version it was built against is usually why.
-
-### Step 2 · Pick a project and mint a key into this repo
-
-`orq setup --local` creates a project-scoped API key and writes it to `./.env`. Say no to wiring coding agents for now, the coding-agents module does that deliberately.
-
-```bash
-$ git clone https://github.com/orq-ai/orq-workshop && cd orq-workshop
-$ orq projects create --name orq-workshop      # once per workspace, skip if it exists
-$ orq switch                                   # pick orq-workshop as the active project
+$ cd orq-workshop                              # the clone you made before lunch
+$ orq switch                                   # pick the Buzzo project from your invite
 $ orq setup --local --capability gateway       # writes ORQ_API_KEY to ./.env
 $ cp -n .env.example .env.tmp && cat .env.tmp >> .env && rm .env.tmp   # append the remaining settings
 ```
 
+Then edit `.env`: set `WS_PREFIX=` to the prefix from your invite email (lowercase, e.g. `ws07`) and `ORQ_PROJECT=` to the project name shown by `orq status` (`active_project_name`), replacing the `orq-workshop` default. Entity keys start with your prefix, and `make reset-workspace` deletes only yours.
+
 !!! tip "Already have a key?"
-    `cp .env.example .env` and paste your key into `ORQ_API_KEY`. Keep `ORQ_PROJECT=orq-workshop` so every entity lands in one project you can wipe later.
+    `cp .env.example .env` and paste your key into `ORQ_API_KEY`.
 
-### Step 3 · Install the dependencies and run the four health checks
+!!! note "Outside the training only"
+    In your own workspace, create a project first: `orq projects create --name orq-workshop`, then `orq switch`. Keep `ORQ_PROJECT=orq-workshop` in `.env`.
 
-Four commands, in this order. Each one proves one layer works before the next one relies on it: the Python environment, the orq.ai CLI and your login, the sample app's own logic, and finally one real model call through the gateway. When something breaks later in the workshop, this is the ladder you climb back down.
+### Step 3 · Install, check, seed
 
-#### 3a · `make setup`: the Python environment
+Run in order; each proves one layer before the next relies on it.
+
+| Command | Proves | Needs network |
+|---|---|---|
+| `make setup` (3a) | Python environment | no |
+| `make orq-doctor` (3b) | CLI, login, agent wiring | orq.ai API |
+| `make test` (3c) | sample app logic | no |
+| `make gateway-check` (3d) | one real model call through the gateway | yes |
+| `make seed-workspace` (3e) | your workshop entities exist | yes |
+
+#### 3a · `make setup`
 
 ```bash
 $ make setup
 ```
 
-Runs `uv sync --all-groups --extra langgraph`, which creates `.venv/` and installs the pinned dependencies from `uv.lock`: the orq.ai SDK, the OpenAI client, evaluatorq, OpenTelemetry, the LangGraph extra for the tracing module, plus the test, docs and notebook tool groups. Then it copies `.env.example` to `.env` if you do not have one yet. Nothing talks to orq.ai.
+`uv sync --all-groups --extra langgraph`: creates `.venv/`, installs the pinned dependencies, copies `.env.example` to `.env` if missing. First run takes a minute.
 
 ```text
 uv sync --all-groups --extra langgraph
@@ -97,15 +96,15 @@ Resolved 194 packages in 24ms
 Checked 188 packages in 107ms
 ```
 
-The first run downloads packages and takes a minute; every later run is the two lines above. If it created `.env`, open it and check `ORQ_API_KEY` is filled (step 2 did that with `orq setup --local`).
+Check `ORQ_API_KEY` is filled in `.env`.
 
-#### 3b · `make orq-doctor`: the CLI, your login, your wiring
+#### 3b · `make orq-doctor`
 
 ```bash
 $ make orq-doctor
 ```
 
-Runs `orq doctor`, the CLI's self-check. It does not touch this repo: it reads your `orq` session, calls the orq.ai API and inspects the coding agents installed on the machine. The output is YAML: `auth` (who you are, which workspace), `binary` (CLI and API versions), `checks[N]` (one entry per check, each with a `status` of `pass`, `warn`, `info` or `fail` and a message), then `config`, `output` and `runtime`.
+Runs `orq doctor`: YAML with `auth`, `binary`, and `checks[N]`, each `pass`, `warn`, `info` or `fail`. Only `fail` blocks you; `warn` and `info` mean an agent is detected but not wired.
 
 ```text
 orq doctor
@@ -126,22 +125,20 @@ checks[16]:
   ...
 ```
 
-The count and the list depend on the CLI version and on the coding agents installed on your machine. On `orq 12.7.5` (the capture above) the checks are `session_file`, `credential_store`, `bootstrap_token`, one `coding_agent_*` per detected agent (Codex, OpenCode, Kimi, Kilo, Pi, ...), `coding_agents`, `skills`, `mcp`, `credential_permissions`, and the three `*_base_url` reachability checks. Only `fail` matters:
-
 ```bash
 $ orq doctor | grep -c "status: fail"     # 0 on a healthy machine
 $ orq doctor | grep -B3 "status: fail"    # the message of every failing check
 ```
 
-`warn` and `info` are about agents you have detected but not wired (`orq connect <agent>` fixes them) and do not block the workshop. `auth.status: authenticated` and `gateway_key_exported: pass` are the two that matter today; a `coding_agent_*` failure only matters for the modules that use that agent (06, 13).
+Needed today: `auth.status: authenticated`. A `coding_agent_*` failure only matters if you use that agent.
 
-#### 3c · `make test`: the sample app, with no network
+#### 3c · `make test`
 
 ```bash
 $ make test
 ```
 
-Runs `pytest -q` over `tests/`: the session and build tests plus five unit tests of the three tools the refund agent calls, `lookup_order`, `get_policy`, `issue_refund`, against the in-memory order store. They check that a customer cannot see another customer's order, that an in-window refund goes through exactly once, that the 30-day window and the exception reasons are enforced, that the EUR 500 limit holds and an unknown tool is rejected, and that every policy topic resolves. No model, no orq.ai: this is the business logic every later module leans on, and the reason a refund "outside policy" in the red-teaming module is a prompt problem, not a tool problem.
+`pytest -q` on the refund agent's three tools (`lookup_order`, `get_policy`, `issue_refund`) against an in-memory order store. No model, no orq.ai.
 
 ```text
 uv run pytest -q
@@ -149,13 +146,13 @@ uv run pytest -q
 24 passed in 0.9s
 ```
 
-#### 3d · `make gateway-check`: one real turn through the gateway
+#### 3d · `make gateway-check`
 
 ```bash
 $ make gateway-check
 ```
 
-Runs [`app/gateway_check.py`](https://github.com/orq-ai/orq-workshop/blob/main/app/gateway_check.py): the same `chat()` the whole workshop uses, once, with "Hi, I want a refund for order ord_a1, I changed my mind." The OpenAI client points at `https://my.orq.ai/v3/router` with your key and uses the Responses API, so the call goes through the orq.ai Gateway: the model calls `lookup_order` and `get_policy`, the app executes each tool locally, the in-window order is refunded with `issue_refund` (some runs stop to ask the customer to confirm first, and the refund follows on the next turn), and the gateway returns an `x-orq-trace-id` header on every model call. The script then asserts two things: a trace id came back (the call went through orq.ai, not straight to OpenAI) and `lookup_order` was called (the model used the tools).
+Runs [`app/gateway_check.py`](https://github.com/orq-ai/orq-workshop/blob/main/app/gateway_check.py): one refund turn ("Hi, I want a refund for order ord_a1, I changed my mind.") through the orq.ai Gateway with your key. The gateway returns an `x-orq-trace-id` header on every model call. The script asserts a trace id came back and `lookup_order` was called. The trace id is the last model call of the turn; earlier calls are separate traces.
 
 ```text
 ── Step 1 · One refund turn through the gateway ───────
@@ -168,14 +165,15 @@ verdict  : OK, the call went through orq and the model called lookup_order
 next     : search the trace id in https://my.orq.ai/traces; expect the last model call with cost, tokens and latency
 ```
 
-If the verdict reads `OK`, everything the workshop needs is in place: environment, credentials, app, gateway. Common failures and what they mean:
+`OK` means environment, credentials, app and gateway work. Sample output from an earlier run; your answer and trace id differ. If not:
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | `ORQ_API_KEY is empty` | `.env` not filled | `orq setup --local --capability gateway`, or paste a key from **Settings > API Keys** (**+ Secret key**) |
-| `401` from the router | wrong or stale key in `.env` | `.env` beats your shell: check that file, not `echo $ORQ_API_KEY` |
+| `401` from the router | wrong or stale key in `.env` | `.env` beats your shell: check that file, not `echo $ORQ_API_KEY`; "API key is not valid for this workspace" means the key is from another workspace |
+| chat rules print `skipped` in `make seed-workspace` | `ORQ_API_KEY` exported in your shell | `unset ORQ_API_KEY`; keep the key in `.env` only |
 | `404 Model ... not found` | `MODEL` in `.env` is not enabled in the workspace | enable it under **Models**, or set `MODEL=openai/gpt-6-luna` |
-| `no x-orq-trace-id header` | `ORQ_BASE_URL` does not point at orq.ai | `ORQ_BASE_URL=https://my.orq.ai` in `.env` (the orqi module plants this failure on purpose) |
+| `no x-orq-trace-id header` | `ORQ_BASE_URL` is not orq.ai | `ORQ_BASE_URL=https://my.orq.ai` in `.env` |
 | `400 ... reasoning_effort` on a tools call | a GPT-5.x model on `/chat/completions` | the app uses `/responses`; on chat completions set `reasoning_effort: "none"` |
 
 #### 3e · `make seed-workspace`: every entity the modules expect
@@ -184,7 +182,7 @@ If the verdict reads `OK`, everything the workshop needs is in place: environmen
 $ make seed-workspace
 ```
 
-Runs `app/refund_agent/entities.py seed`: the dataset, the knowledge base, the two evaluators, the tools, the three managed agents, the alert, the annotation queue and the review dataset, every one with your seat prefix (`WS_PREFIX`, e.g. `ws07`; the examples in these modules write `ws-`, read it as your prefix). It is idempotent: an entity that already exists is found by key and left alone, so run it as often as you like. Seven modules list `make seed-workspace` as a prerequisite and the evals-in-ci module's gates need the seeded agent and judge; run it once here and you can start any module. `make reset-workspace` deletes everything with the prefix, and refuses the bare shared `ws`.
+Runs `app/refund_agent/entities.py seed`: dataset, knowledge base, evaluators, tools, managed agents, alert, annotation queue, review dataset, each with your `WS_PREFIX` (examples write `ws-`; read it as yours). Idempotent: run it again any time. Later modules need it. `make reset-workspace` deletes everything with your prefix.
 
 ```text
 uv run python -m app.refund_agent.entities seed
@@ -200,7 +198,7 @@ agent    : ws-refund-agent
 
 ### Step 4 · Look at the trace
 
-Open **Traces** in the Studio, paste the trace id in the search box. You see the last model call of the loop, with cost, tokens and latency, and no instrumentation code in the app. The earlier calls are their own traces; the tracing module nests them under one span.
+Open **Traces** in the Studio, paste the trace id in the search box: the last model call of the turn with cost, tokens and latency, and no instrumentation code in the app.
 
 ### Step 5 · Meet the sample app
 
@@ -222,45 +220,38 @@ Read [`app/refund_agent/agent.py`](https://github.com/orq-ai/orq-workshop/blob/m
 $ make agent-chat-ui        # http://127.0.0.1:8002
 ```
 
-[`app/web.py`](https://github.com/orq-ai/orq-workshop/blob/main/app/web.py) puts the same `chat()` behind `POST /api/chat`; [`web/index.html`](https://github.com/orq-ai/orq-workshop/blob/main/web/index.html) is the page. Transcript, tool chips, model per turn and a **trace** link per answer. [All its features](https://github.com/orq-ai/orq-workshop/blob/main/web/README.md).
+Same `chat()` behind a web page, with a **trace** link per answer ([features](https://github.com/orq-ai/orq-workshop/blob/main/web/README.md)).
 
 ## With your coding agent
 
+Start the agent you picked in the session page (Claude Code on `--subscription`, or OpenCode or Codex on `openai/gpt-6-luna`):
+
 ```bash
-$ orq launch claude --dry-run     # shows the env and MCP wiring, changes nothing
-$ orq launch claude               # or: orq launch opencode / orq launch pi
+$ orq launch claude --subscription     # or: orq launch opencode --model openai/gpt-6-luna
 ```
 
 Paste `agent_prompt.md`:
 
 <blockquote class="agent-prompt-frame" markdown>
-Read AGENTS.md and app/refund_agent/agent.py. Run `make gateway-check`. Explain in five lines what happened, which tool calls the model made, and where the trace id came from.
+Read AGENTS.md and app/refund_agent/agent.py. Run `make gateway-check`. Explain in five lines what happened, which tool calls the model made, and where the trace id came from. Then use the orq.ai MCP `list_traces` tool to find that trace and tell me its total cost.
 </blockquote>
-
-The agent's own model calls go through the gateway too. Look for them in Traces afterwards.
 
 ## Done when
 
-- [ ] `orq doctor` shows every check green
+- [ ] `orq doctor` has no `status: fail`
 - [ ] `make gateway-check` prints `OK` and a trace id
 - [ ] You found that trace in the Studio
+- [ ] `make seed-workspace` ran under your prefix
 - [ ] You can say what `run_turn` returns
 
 ## Gotchas
 
-- Model ids are `provider/model`. `gpt-6-luna` alone returns `400 invalid model format`.
-- The repo `.env` overrides a stale `ORQ_API_KEY` exported in your shell. If `make gateway-check` says "API key is not valid for this workspace", the key belongs to another workspace.
-- `orq launch` without `ORQ_API_KEY` mints a one-hour token that cannot refresh mid-session. `source .env` first for long sessions.
-
-## New in orq.ai 4.15 and 4.17
-
-The orq.ai CLI installs with one command and `orq setup` signs in and wires every coding agent it detects; `orq launch <agent>` runs one through the gateway without writing config ([release 4.15](https://docs.orq.ai/changelog/release-4-15)). Studio opens every page as a tab and lets you hide and reorder sidebar sections, so the sidebar in the screenshots can differ from yours ([release 4.17](https://docs.orq.ai/changelog/release-4-17)).
-
-## Go further
+- Model ids are `provider/model`; `gpt-6-luna` alone returns `400 invalid model format`.
+- `orq launch` without `ORQ_API_KEY` mints a one-hour token that cannot refresh mid-session: `source .env` first.
 
 ## End state
 
-A working `.env`, a green `orq doctor`, one traced call in your workspace: `.env` in this repo, and the traced call in your workspace. Next: [Gateway](https://orq-ai.github.io/orq-workshop/modules/gateway/).
+A working `.env`, a green `orq doctor`, one traced call, your entities seeded. Next: [Coding agents](https://orq-ai.github.io/orq-workshop/modules/coding-agents/).
 
 ## Official docs
 

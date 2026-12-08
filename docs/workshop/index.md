@@ -10,7 +10,7 @@ One agent, one loop, about four hours. Every step below runs with a participant 
 4. [Managed agents](../modules/managed-agents.md) (40 min): the refund agent hosted by orq, with memory.
 5. [Failure analysis](../modules/failure-analysis.md) (25 min): a failure taxonomy and a fixed prompt.
 6. [Evaluators and experiments](../modules/evaluators-and-experiments.md) (25 min): two evaluators, a dataset, an experiment.
-7. [Agent simulation](../modules/simulation.md) (30 min): four simulation runs as Experiments, and the row where an empty answer passed.
+7. [Simulation](../modules/simulation.md) (30 min): four simulation runs as Experiments, and the row where an empty answer passed.
 8. [Evals and agents in CI](../modules/evals-in-ci.md) (35 min): a GitHub Actions gate and a nightly triage agent.
 9. [Wrap-up](wrap-up.md): apply the loop to your own repo.
 
@@ -25,7 +25,7 @@ Every core-path module runs with the participant key from Setup. The electives b
 | [Smart routing](../modules/smart-routing.md) | admin key | the routing-rule steps |
 | [Guardrails](../modules/guardrails.md) | admin key | the guardrail-rule step |
 | [Budgets and keys](../modules/budgets-and-keys.md) | Management Key | the whole module |
-| [MCP servers and gateway](../modules/mcp-gateway.md) | workspace-wide key | creating the MCP server and gateway |
+| [MCP gateway](../modules/mcp-gateway.md) | `orq auth login` (OAuth) | creating the MCP server and gateway |
 | [Knowledge base and RAG](../modules/knowledge-base.md) | public tunnel | the external knowledge base step only |
 | [Alerts and webhooks](../modules/alerts-and-webhooks.md) | public tunnel | the webhook receiver step only |
 
@@ -41,7 +41,7 @@ The rest of the modules, grouped by the stage of the loop they belong to. Take t
 |---|---|
 | [Managed agents](../modules/managed-agents.md) | the refund agent hosted by orq, with memory |
 | [Knowledge base and RAG](../modules/knowledge-base.md) | the policy as a knowledge base, hybrid search with rerank |
-| [MCP servers and gateway](../modules/mcp-gateway.md) | one governed MCP endpoint that exposes two of three tools |
+| [MCP gateway](../modules/mcp-gateway.md) | one governed MCP endpoint that exposes two of three tools |
 | [Advisor and sidekick](../modules/advisor-and-sidekick.md) | a cheap agent that pays for a strong model only at the step that needs it, and the cost split to prove it |
 
 ## Route and protect
@@ -72,7 +72,7 @@ The rest of the modules, grouped by the stage of the loop they belong to. Take t
 | Module | You leave with |
 |---|---|
 | [Evaluators and experiments](../modules/evaluators-and-experiments.md) | two evaluators, the ws-refund-eval dataset, an experiment comparing two prompts |
-| [Agent simulation](../modules/simulation.md) | four simulation runs as Experiments, and the row where an empty answer passed |
+| [Simulation](../modules/simulation.md) | four simulation runs as Experiments, and the row where an empty answer passed |
 | [Red teaming](../modules/red-teaming.md) | a vulnerable agent that fails and a fixed one that passes the same OWASP attack set, and a CLI gate that exits 0 or 1 |
 
 ## Gate and monitor

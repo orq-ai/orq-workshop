@@ -91,7 +91,7 @@ def _models_api(monkeypatch, status: int, body) -> None:
     monkeypatch.setattr(
         web,
         "settings",
-        dataclasses.replace(web.settings, model="openai/gpt-5.4-nano", api_key="test-key"),
+        dataclasses.replace(web.settings, model="openai/gpt-6-luna", api_key="test-key"),
     )
 
 
@@ -100,8 +100,8 @@ def test_models_falls_back_when_the_key_cannot_list_them(monkeypatch):
 
     data = TestClient(web.app).get("/api/models").json()
 
-    assert data["default"] == "openai/gpt-5.4-nano"
-    assert data["models"][0] == "openai/gpt-5.4-nano"  # the configured MODEL first, once
+    assert data["default"] == "openai/gpt-6-luna"
+    assert data["models"][0] == "openai/gpt-6-luna"  # the configured MODEL first, once
     assert sorted(data["models"]) == sorted(web.FALLBACK_MODELS)
     assert data["agents"] == []  # not seeded: no hosted agent in the picker
 
@@ -127,7 +127,7 @@ def test_models_lists_only_enabled_chat_models_that_call_tools(monkeypatch):
 
     data = TestClient(web.app).get("/api/models").json()
 
-    assert data["models"] == ["openai/gpt-5.4-nano", "acme/chatty"]
+    assert data["models"] == ["openai/gpt-6-luna", "acme/chatty"]
 
 
 def test_hosted_agent_turn_is_one_call_and_orq_runs_the_tools(monkeypatch):

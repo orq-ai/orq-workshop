@@ -498,8 +498,8 @@ def ensure_code_tools(orq=None) -> list[str]:
 def ensure_delegating_agent(
     orq=None,
     name: str = "refund-agent-delegating",
-    advisor_model: str = "openai/gpt-5.6-sol",
-    sidekick_model: str = "openai/gpt-5.4-nano",
+    advisor_model: str | None = None,
+    sidekick_model: str | None = None,
 ) -> str:
     """A copy of the fixed agent with the two delegation tools (the advisor-and-sidekick module). Returns the agent key.
 
@@ -508,6 +508,8 @@ def ensure_delegating_agent(
     sidekick: hands a self-contained writing task to a cheaper model, returns the artifact verbatim.
     """
     orq = orq or make_orq()
+    advisor_model = advisor_model or settings.strong_model
+    sidekick_model = sidekick_model or settings.model
     key = K(name)
     try:
         orq.agents.retrieve(agent_key=key)

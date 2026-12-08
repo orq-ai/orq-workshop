@@ -41,7 +41,7 @@
   <path d="M 960 224 L 1184 304 L 960 384 L 736 304 Z" class="mask"/>
   <path d="M 960 224 L 1184 304 L 960 384 L 736 304 Z" class="focal"/>
   <text x="960" y="300" text-anchor="middle" class="name">Routing rule matches?</text>
-  <text x="960" y="332" text-anchor="middle" class="sub t-accent">CEL on metadata · model</text>
+  <text x="960" y="332" text-anchor="middle" class="sub t-accent">condition on metadata · model</text>
   <!-- R1: rule replaces the request -->
   <rect x="1312" y="240" width="448" height="128" rx="16" class="mask"/>
   <rect x="1312" y="240" width="448" height="128" rx="16" class="node"/>
