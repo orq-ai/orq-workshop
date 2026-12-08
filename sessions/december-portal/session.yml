@@ -1,7 +1,7 @@
 title: December Portal · Orq for an agent platform team
 date: 2026-12-09
 start: "09:00"
-public: false
+public: true
 # One day on site. Audience: experienced, AI-forward developers building a multi-client customer portal with agents.
 # Morning: the components, one slide plus a short Studio demo each, nobody types yet. Afternoon: the same components from the CLI, MCP and coding agents.
 # Sources (local, gitignored): .context/december-portal-prep-notes.md (prep call 4 Dec). Deck slide numbers in facilitator.md.
