@@ -30,3 +30,8 @@ def test_run_of_show_commands_use_module_slugs():
 def test_dated_public_page_shows_start_and_end_times():
     table = run_of_show(ROOT / "sessions" / "december-portal", docs=True)
     assert "| 09:00–09:20 | 20 |" in table and "| 17:15–17:30 | 15 |" in table
+
+
+def test_zero_minute_block_reads_as_optional():
+    table = run_of_show(ROOT / "sessions" / "december-portal", docs=True)
+    assert "| after | optional | [Optional: simulation" in table

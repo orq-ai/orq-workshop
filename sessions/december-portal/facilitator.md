@@ -1,6 +1,6 @@
 # Facilitator notes · December Portal, on site, Wed 9 Dec 2026
 
-Local sources (gitignored, in `.context/`): `december-portal-prep-notes.md` (prep call 4 Dec). The deck is a pptx kept outside this repo, built from the Workshop Master Deck; slide numbers below are from that deck before trimming.
+Local sources (gitignored, in `.context/`): `december-portal-prep-notes.md` (prep call 4 Dec). The deck is a pptx kept outside this repo, built from the Workshop Master Deck; slide numbers below are from the Buzzo deck (`buzzo-training.pptx`, 9 Dec order).
 
 ## The order, and why
 
@@ -12,13 +12,15 @@ Failure analysis is dropped. The evaluators module runs on the seeded `ws-refund
 
 ## Reuse map (deck slide numbers)
 
-- Welcome: 8 (centrally governed, decentrally delivered), 93 (gateway pillar).
-- Gateway and smart router: 93.
-- Observability: 94.
-- Agents: 80 (tool descriptions), 81 (design rules of thumb), 85 (single vs multi-agent).
-- Governance: 96.
-- Quality: 49 (testing pyramid), 51 (runtime controls), 52 (guardrails vs evaluators), 54 (experiment do's and don'ts).
-- Backup: 104 (eight risks, eight owners), 127-128 (OWASP).
+- Welcome: 9 (centrally governed, decentrally delivered), 13-15 (tool calling), 17 (client-portal agent example).
+- Gateway and smart router: 18 (gateway pillar), 19 (Smart Router), 22 (models, December 2026).
+- Observability: 33.
+- Agents: 37 (tool descriptions), 38 (design rules of thumb), 42 (single vs multi-agent), 43 (managed vs self-hosted: who runs the loop).
+- MCP: 44 (MCP Gateway).
+- Governance: 45 (governance pillar), 46 (budgets and keys), 47 (external customers: identity and budget per customer).
+- Quality: 49 (testing pyramid), 50 (runtime controls), 51 (guardrails vs evaluators), 53 (experiment do's and don'ts).
+- Studio hands-on: 58. Afternoon evaluator exercise: 59.
+- Backup: 106 (eight risks, eight owners), 128-129 (OWASP).
 
 ## Before the session
 
@@ -32,13 +34,12 @@ Failure analysis is dropped. The evaluators module runs on the seeded `ws-refund
 - [ ] Tracing step 4 needs the langgraph extras installed (`modules/tracing/langgraph_runner.py`)
 - [ ] Each participant ran `make doctor && make smoke`, and has one of Claude Code, OpenCode, Pi or Codex installed for coding-agents
 - [ ] `make seed-workspace` under each participant's `WS_PREFIX` in the setup block. `make generate-traffic` is optional (no module here needs it; only for a trace-volume demo)
-- [ ] Simulation: warn about a stale `ORQ_API_KEY` exported in the shell (401, "the target was not tested"); `.env` must win
+- [ ] Simulation (optional, after the wrap-up): warn about a stale `ORQ_API_KEY` exported in the shell (401, "the target was not tested"); `.env` must win
 - [ ] Ask whether they bring a real tool or connector for the build block; if not, build on the refund tools
 
 ## What to cut when the room runs slow
 
-1. Simulation: give its 25 minutes to the build block.
-2. Smart routing: show the routing rule only, skip the Smart Router step.
+1. Smart routing: show the routing rule only, skip the Smart Router step.
 
 ## After the session
 
