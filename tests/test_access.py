@@ -3,7 +3,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-NEEDS = {"smart-routing": "admin key", "guardrails": "admin key", "budgets-and-keys": "Management Key", "mcp-gateway": "workspace-wide key", "knowledge-base": "public tunnel", "alerts-and-webhooks": "public tunnel"}
+NEEDS = {"smart-routing": "admin key", "guardrails": "admin key", "budgets-and-keys": "Management Key", "mcp-gateway": "orq auth login", "knowledge-base": "public tunnel", "alerts-and-webhooks": "public tunnel"}
 
 
 def test_restricted_steps_are_marked_and_tabled():

@@ -1,0 +1,30 @@
+title: December Portal · Orq for an agent platform team
+date: 2026-12-09
+start: "09:00"
+public: true
+clock: true
+# One day on site. Audience: experienced, AI-forward developers building a multi-client customer portal with agents.
+# Morning: the components, one slide plus a short Studio demo each, then time to try them in the Studio. Afternoon: the same components from the CLI, MCP and coding agents.
+# Sources (local, gitignored): .context/december-portal-prep-notes.md (prep call 4 Dec). Deck slide numbers in facilitator.md.
+blocks:
+  - {title: "Welcome, their platform, Orq as one control layer", minutes: 20}
+  - {title: "Gateway and smart router: one endpoint, fallbacks, which model answers", minutes: 20, leave_with: "where model choice and fallback live, outside the app code"}
+  - {title: "Observability: traces, identities, metadata per call", minutes: 20, leave_with: "how a client id on every call becomes per-client cost, logs and dashboards"}
+  - {title: "Agents: one agent one job, tool descriptions, single vs multi-agent", minutes: 25}
+  - {title: Break, minutes: 15}
+  - {title: "MCP servers and the MCP gateway: one tool set, an allow-list per caller", minutes: 20, leave_with: "which client may see which tool, decided in the gateway"}
+  - {module: budgets-and-keys, minutes: 15, title: "Governance: keys, budgets, RBAC (instructor demo)"}
+  - {title: "Quality: testing pyramid, guardrails vs evaluators, simulation", minutes: 20, leave_with: "what blocks, what scores, and how to test an agent before a client sees it"}
+  - {title: "Hands-on in the Studio: build an agent, chat with it, read its trace, annotate it", minutes: 40, command: "the Studio, no code", leave_with: "a feel for the objects (agent, tools, trace, annotation) before you drive them from the CLI"}
+  - {title: Lunch, minutes: 45}
+  - {module: setup, minutes: 30, title: "Setup: one key, three doors"}
+  - {module: coding-agents, minutes: 20, title: "Coding agents: CLI, MCP server, skills"}
+  - {module: tracing, minutes: 25, title: "Tracing: identity and client metadata on every call"}
+  - {module: mcp-gateway, minutes: 20, title: "MCP gateway: one allow-list per caller (trainer demo)", command: "watch: the trainer runs make module M=mcp-gateway", leave_with: "one gateway in front of an external MCP server (DeepWiki here; Orq MCP, Linear, Tavily or Context7 work the same) and an allow-list per caller"}
+  - {module: managed-agents, title: "Managed agents: Orq runs the loop", minutes: 35}
+  - {title: Break, minutes: 15}
+  - {module: smart-routing, minutes: 20, title: "Smart routing: try a new model without a deploy"}
+  - {module: evaluators-and-experiments, minutes: 25, title: "Evaluators and experiments: A/B two agent versions on the same rows"}
+  - {title: "Build: a portal agent traced per client", command: "client identity, a budget, an MCP tool; managed or self-hosted", minutes: 65, leave_with: "a first version of their own agent, traced per client (filter traces by client id), and one line on why managed or self-hosted"}
+  - {title: "Wrap-up, backlog, next steps", minutes: 15}
+  - {module: simulation, minutes: 0, title: "Optional: simulated customers against your agent"}

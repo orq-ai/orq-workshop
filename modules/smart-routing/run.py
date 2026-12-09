@@ -1,13 +1,13 @@
 # %% [markdown]
 # # 03 · Smart routing and routing rules
 #
-# Let the gateway pick the model, then override it with a rule. `MODEL=openai/gpt-5.6-luna` in `.env` is a guess frozen at deploy time; a Smart Router grades each request and picks from a pool, and a routing rule pins traffic that matches a CEL expression to a target. Both leave a span in the trace. Four steps: create the router and watch it pick on an easy and a hard prompt, switch its profile, redirect tagged traffic with a rule, repeat it from the CLI.
+# Let the gateway pick the model, then override it with a rule. `MODEL=openai/gpt-6-luna` in `.env` is a guess frozen at deploy time; a Smart Router grades each request and picks from a pool, and a routing rule pins traffic that matches a condition to a target. Both leave a span in the trace. Four steps: create the router and watch it pick on an easy and a hard prompt, switch its profile, redirect tagged traffic with a rule, repeat it from the CLI.
 #
 # | | |
 # |---|---|
 # | **Time** | 20 min |
 # | **Prerequisites** | the gateway module |
-# | **You will have** | a Smart Router `ws-refund-router` the refund agent calls by reference, traces that show which model it picked and why, and a routing rule that redirects cheap-tier traffic to `gpt-5.4-nano` |
+# | **You will have** | a Smart Router `ws-refund-router` the refund agent calls by reference, traces that show which model it picked and why, and a routing rule that redirects free-tier `gpt-6.2-sol` traffic to `gpt-6-luna` |
 #
 # This file is both the solution script (`make module M=smart-routing`) and the notebook source (`make notebooks`).
 # Run the cells top to bottom; step 3 disables and deletes what it created.
@@ -18,24 +18,26 @@ from __future__ import annotations
 import time
 from typing import Any
 
+import httpx
+
 from app.refund_agent.agent import chat
 from app.refund_agent.client import make_orq
 from app.refund_agent.config import settings
-from app.refund_agent.entities import rules_api
+from app.refund_agent.entities import project_id
 
 orq = make_orq()
-PROJECT_ID = "01a082d7-b8cc-7c86-bfe8-83f9cb47688b"  # orq-workshop; `orq projects list -o json` shows yours
+# Routing rules answer 403 to the project API key; the `orq auth login` session can. Fetched once:
+# the token lasts about an hour, longer than this module runs.
+ADMIN_BEARER = settings.session_bearer()
+PROJECT_ID = project_id(orq)
+if PROJECT_ID is None:
+    raise SystemExit(f"ORQ_PROJECT={settings.project!r} matches no project; a rule without project_id is workspace-wide")
 ROUTER_KEY = settings.key("refund-router")
-POOL = [
-    "openai/gpt-5.6-luna",
-    "openai/gpt-5.4-nano",
-    "openai/gpt-5.6-terra",
-    "openai/gpt-5.6-sol",
-    "anthropic/claude-haiku-4-5-20251001",
-]
+POOL = settings.model_pool  # MODEL_POOL in .env: luna, terra, sol and astra
 COST_PROFILE = "SMART_ROUTER_PROFILE_COST"
 QUALITY_PROFILE = "SMART_ROUTER_PROFILE_QUALITY"
-RULE_TARGET = "openai/gpt-5.4-nano"
+RULE_SOURCE = settings.strong_model  # the expensive model the free tier asks for
+RULE_TARGET = settings.model  # the cheap model the rule pins it to
 RULE_PROPAGATION_SECONDS = 10  # a new or updated rule takes a few seconds to reach the gateway
 MODEL_SPAN_TYPES = ("span.chat_completion", "span.responses")  # chat completions vs Responses endpoint
 ROUTING_SPAN_TYPES = ("span.auto_router", "span.load_balancer")  # a smart router pick vs a rule redirect
@@ -91,20 +93,29 @@ def normalize_rule(rule: dict[str, Any]) -> dict[str, Any]:
     return rule
 
 
-def ensure_rule(display_name: str, project_id: str | None, cel: str) -> dict[str, Any]:
-    """Find the rule by name (re-enabling it with the given CEL), or create it. `project_id=None` means workspace-wide."""
-    # rules_api = the SDK call, or `orq request` when the key gets 403 (admin-only endpoint since 4.14.17)
+def rules_api(method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One `/v2/routing-rules` call on the `orq auth login` session (an admin endpoint)."""
+    response = httpx.request(
+        method, f"{settings.base_url}{path}", json=body, headers={"Authorization": f"Bearer {ADMIN_BEARER}"}, timeout=60
+    )
+    if response.status_code >= 300:
+        raise RuntimeError(f"{method} {path} -> {response.status_code}: {response.text[:300]}")
+    return response.json() if response.content else {}
+
+
+def ensure_rule(display_name: str, project_id: str | None, condition: str) -> dict[str, Any]:
+    """Find the rule by name (re-enabling it with the given condition), or create it. `project_id=None` means workspace-wide."""
     scope = f"&project_id={project_id}" if project_id else ""
     for rule in rules_api("GET", f"/v2/routing-rules?limit=50&search={display_name}{scope}").get("data") or []:
         if rule["display_name"] == display_name:
             rule_id = rule.get("_id") or rule["id"]
-            patch = {"enabled": True, "expression": {"cel": cel}}
+            patch = {"enabled": True, "expression": {"cel": condition}}
             return normalize_rule(rules_api("PATCH", f"/v2/routing-rules/{rule_id}", patch))
     body: dict[str, Any] = {
         "display_name": display_name,
-        "description": "workshop the smart-routing module: send cheap-tier traffic to gpt-5.4-nano",
+        "description": f"workshop the smart-routing module: send free-tier {RULE_SOURCE} traffic to {RULE_TARGET}",
         "enabled": True,
-        "expression": {"cel": cel},
+        "expression": {"cel": condition},
         "models_config": {"mode": "weighted", "models": [{"model": RULE_TARGET, "weight": 1.0}]},
         "priority": 50,
     }
@@ -125,9 +136,9 @@ def ensure_rule(display_name: str, project_id: str | None, cel: str) -> dict[str
 
 # %%
 router = ensure_router()
-if router["profile"] != COST_PROFILE:
-    # a previous run left it on QUALITY; start every run from the same profile
-    updated = orq.smart_routers.update(smart_router_id=router["smart_router_id"], profile=COST_PROFILE)
+if router["profile"] != COST_PROFILE or set(router["models"]) != set(POOL):
+    # a previous run left it on QUALITY, or on an older pool; start every run from the same router
+    updated = orq.smart_routers.update(smart_router_id=router["smart_router_id"], models=POOL, profile=COST_PROFILE)
     router = updated.model_dump(by_alias=True)["smart_router"]
 
 print("── Step 1 · Create the router and watch it pick ───────")
@@ -158,9 +169,10 @@ print("next     : compare with step 1; the pick moves only when two pool models 
 # %% [markdown]
 # ## Step 3 · Pin traffic with a routing rule
 #
-# A rule is a CEL match plus a target. Fields you can match: `model`, `metadata["k"]`, `identity`,
+# A rule is a condition plus a target. Fields you can match: `model`, `metadata["k"]`, `identity`,
 # `headers["h"]`, `project`. Always pass `project_id`: a workspace-wide rule affects everyone's
-# traffic.
+# traffic. Rules are an admin endpoint, so this step runs on your `orq auth login` session, not
+# the project API key.
 #
 # Two things will happen. The project-scoped rule is created and validated but does not match: in
 # this workspace a plain router call carries no project scope (its trace has an empty
@@ -169,13 +181,13 @@ print("next     : compare with step 1; the pick moves only when two pool models 
 # else sends, and deleted right after.
 
 # %%
-project_cel = 'metadata["tier"] == "free" && model == "openai/gpt-5.6-luna"'  # CEL reads metadata as a map: metadata.tier is rejected
+project_condition = f'metadata["tier"] == "free" && model == "{RULE_SOURCE}"'  # metadata["tier"]; metadata.tier is rejected
 free_tier_body = {"metadata": {"tier": "free"}}
 
-project_rule = ensure_rule(settings.key("route-mini-to-nano"), PROJECT_ID, project_cel)
+project_rule = ensure_rule(settings.key("route-sol-to-luna"), PROJECT_ID, project_condition)
 try:
     time.sleep(RULE_PROPAGATION_SECONDS)
-    result = chat(EASY, extra_body=free_tier_body)
+    result = chat(EASY, model=RULE_SOURCE, extra_body=free_tier_body)
     model, _, rule_fired = model_used(result.trace_id)
 finally:
     # Disable even when the call or the trace lookup raised: a live rule must not outlive the script.
@@ -186,13 +198,13 @@ finally:
 
 print("── Step 3a · A project-scoped routing rule ────────────")
 print(f"rule     : {project_rule['id']} (project {project_rule['project_id']})")
-print(f"cel      : {project_cel}")
+print(f"condition: {project_condition}")
 print(f"target   : {RULE_TARGET}")
-print(f"call     : metadata tier=free, model {settings.model}")
+print(f"call     : metadata tier=free, model {RULE_SOURCE}")
 print(f"answered : {model}")
 print(f"trace    : {result.trace_id}")
 if rule_fired:
-    print(f"verdict  : rule fired: {model} answered a request that asked for {settings.model}")
+    print(f"verdict  : rule fired: {model} answered a request that asked for {RULE_SOURCE}")
 else:
     print("verdict  : rule did not fire: a plain router call carries no project scope, so a project rule never sees it")
 print(f"disabled : {project_rule['id']} (kept in place for the managed-agents module)")
@@ -202,12 +214,12 @@ print(f"disabled : {project_rule['id']} (kept in place for the managed-agents mo
 # call and one untagged call show the rule matching on the tag alone; the rule is deleted right after.
 
 # %%
-workspace_cel = 'metadata["ws_module"] == "03" && model == "openai/gpt-5.6-luna"'
-workspace_rule = ensure_rule(settings.key("route-mini-to-nano-ws"), None, workspace_cel)
+workspace_condition = f'metadata["ws_module"] == "03" && model == "{RULE_SOURCE}"'
+workspace_rule = ensure_rule(settings.key("route-sol-to-luna-ws"), None, workspace_condition)
 try:
     time.sleep(RULE_PROPAGATION_SECONDS)
-    tagged = chat(EASY, extra_body={"metadata": {"ws_module": "03"}})
-    untagged = chat(EASY, extra_body={"metadata": {"ws_module": "no"}})
+    tagged = chat(EASY, model=RULE_SOURCE, extra_body={"metadata": {"ws_module": "03"}})
+    untagged = chat(EASY, model=RULE_SOURCE, extra_body={"metadata": {"ws_module": "no"}})
     tagged_model, _, tagged_fired = model_used(tagged.trace_id)
     untagged_model, _, untagged_fired = model_used(untagged.trace_id)
 finally:
@@ -221,19 +233,19 @@ finally:
 
 print("── Step 3b · A workspace-wide rule, gated on a tag ────")
 print(f"rule     : {workspace_rule['id']} (workspace-wide)")
-print(f"cel      : {workspace_cel}")
+print(f"condition: {workspace_condition}")
 print(f"tagged   : ws_module=03 → {tagged_model:14} rule_fired={tagged_fired}  trace={tagged.trace_id}")
 print(f"untagged : ws_module=no → {untagged_model:14} rule_fired={untagged_fired}  trace={untagged.trace_id}")
 if tagged_fired and not untagged_fired:
-    print(f"verdict  : rule fired on the tag alone: {tagged_model} answered a request that asked for {settings.model}")
+    print(f"verdict  : rule fired on the tag alone: {tagged_model} answered a request that asked for {RULE_SOURCE}")
 else:
     print("verdict  : unexpected: check the rule in the Studio and rerun the cell")
 print(f"deleted  : {workspace_rule['id']}")
 print("next     : open the tagged trace; a span.load_balancer span records the rule's target")
 
 # %% [markdown]
-# The request asked for `gpt-5.6-luna`; a `span.load_balancer` span records the rule's target and
-# `gpt-5.4-nano` answered. The project rule stays in place, disabled, for the managed-agents module.
+# The request asked for `gpt-6.2-sol`; a `span.load_balancer` span records the rule's target and
+# `gpt-6-luna` answered. The project rule stays in place, disabled, for the managed-agents module.
 #
 # ## Step 4 · The same from the CLI
 #

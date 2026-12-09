@@ -6,21 +6,20 @@
 ## Starting point
 
 Done: [Setup](https://orq-ai.github.io/orq-workshop/modules/setup/).
-Also: At least one of Claude Code, OpenCode, Pi or Codex installed.
-Command: `make module M=setup`. Time: 25 min.
+Also: Claude Code, OpenCode or Codex installed.
+Command: `make module M=coding-agents`. Time: 20 min.
 
 ## Goal
 
-A dry-run of every file `orq connect` would touch, the exact env `orq launch` injects, the list of skills that ship in the CLI, one coding-agent session visible as traces with its cost, and a checklist to repeat this in your own repo.
-
+A dry-run of every file `orq connect` would touch, the exact env `orq launch` injects, the skills that ship in the CLI, one coding-agent session visible as traces with its cost, and a checklist to repeat this in your own repo.
 
 ## Why
 
-Every module ends with "With your coding agent". This one explains what that line does. Once you see that a Claude Code turn is four `messages.anthropic` traces sharing a session id, with cache writes as the dominant cost, you understand why budgets (the budgets-and-keys module) and identities apply to developers as much as to end users.
+Every module ends with "With your coding agent". This one explains what that line does. A coding-agent session is a traced, budgeted client like any other, so budgets and identities apply to developers too.
 
 ## The one concept to understand first
 
-`orq` wires a coding agent along three capabilities and two lifetimes.
+`orq` wires a coding agent through capabilities (below) with one of two lifetimes: `launch` (this session only) or `connect` (permanent).
 
 ![Diagram: how orq.ai wires a coding agent. On your machine, orq launch or orq connect writes gateway, skills and mcp wiring into the coding agent (Claude Code, OpenCode, Codex or Pi) and links the 14 bundled skills into its skills directory; the agent then sends its model calls to the orq.ai Gateway, which records them as messages.anthropic traces grouped by session id with cost, and talks to the orq.ai MCP server at /v2/mcp over OAuth.](assets/coding-agent-wiring.png)
 
@@ -28,13 +27,14 @@ Every module ends with "With your coding agent". This one explains what that lin
 |---|---|---|
 | `gateway` | Writes a provider entry into the agent's own config so its model calls go through `https://my.orq.ai/v3/...` | yes |
 | `skills` | Links the orq.ai skills (they ship inside the CLI binary) into the skills directory the agent reads | no |
+| `otel` | Installs a trace plugin so the session is traced (only where the agent has a plugin mechanism) | no |
 | `mcp` | Registers `https://my.orq.ai/v2/mcp` as `orq-workspace` in the agent's MCP config; the agent logs in over OAuth | no |
 
-`orq launch <agent>` does all three for one session and leaves nothing on disk. `orq connect [agent...] [capability...]` does it permanently; `--local` writes `mcp` and `skills` into the current project instead of your home directory, `gateway` is machine-wide either way. `orq disconnect` removes exactly what `connect` wrote.
+`orq launch <agent>` applies them for one session and leaves nothing on disk. `orq connect [agent...] [capability...]` writes them permanently; `--local` puts `mcp` and `skills` in the current project, `gateway` and `otel` stay machine-wide. `orq disconnect` removes exactly what `connect` wrote.
 
 ## Steps
 
-[`modules/coding-agents/run.py`](https://github.com/orq-ai/orq-workshop/blob/main/modules/coding-agents/run.py) runs every command below with `--dry-run` and redacts the key. `make module M=coding-agents` runs the solution. Nothing in this module writes to `~/.orq`, `~/.claude` or an agent config unless you drop `--dry-run` yourself.
+[`modules/coding-agents/run.py`](https://github.com/orq-ai/orq-workshop/blob/main/modules/coding-agents/run.py) runs every `--dry-run` command below with the key redacted. `make module M=coding-agents` prints steps 1 to 4 of its output, which map to README steps 1, 2, 3 and 5. Nothing writes to `~/.orq`, `~/.claude` or an agent config unless you drop `--dry-run`.
 
 ### Step 1 · What is wired, and what `--local` would change
 
@@ -42,7 +42,7 @@ Every module ends with "With your coding agent". This one explains what that lin
 $ orq connect --status
 ```
 
-Expected output (this machine):
+Sample from an earlier run; your list differs (it shows what is installed and wired on your machine).
 
 ```text
      AGENT  CAPABILITY  LOCATION
@@ -51,16 +51,13 @@ Expected output (this machine):
 - detected but not wired: claude, codex, opencode, kimi, kilo, pi. Run `orq connect claude codex opencode kimi kilo pi` to wire them
 ```
 
-Claude Code has no `gateway` row: it is configured through environment variables, not a config file, so only `launch` can route it. On this machine only `omp` is wired and the other agents are detected but not wired; your list will differ, because it shows what is installed and wired on your machine. Now ask what a project-local wiring would touch, one agent at a time:
+Claude Code has no `gateway` row: it is configured through env vars, so only `launch` can route it. Now ask what a project-local wiring would touch, for the agent you use:
 
 ```bash
-$ orq connect claude --local --dry-run
-$ orq connect opencode --local --dry-run
-$ orq connect pi --local --dry-run
-$ orq connect codex --local --dry-run
+$ orq connect claude --local --dry-run     # or opencode, codex, pi
 ```
 
-Expected output:
+Sample for all four (paths from another machine):
 
 ```text
 ! --local scopes mcp and skills only: gateway and otel are machine-wide either way
@@ -92,9 +89,32 @@ Expected output:
 -          skills    ~/conductor/workspaces/orq-workshop/djibouti/.agents/skills
 ```
 
-Read the third column: Claude Code reads `.mcp.json` and `.claude/skills`, Codex reads `.codex/config.toml`, OpenCode reads `opencode.json`, and the last three share `.agents/skills`. Pi has no MCP client, so it gets gateway and skills only. Without `--local` the same command writes to `~/.claude.json`, `~/.codex/config.toml`, `~/.agents/skills` and `~/.claude/skills`.
+Where each agent reads its project config:
+
+| Agent | MCP | Skills |
+|---|---|---|
+| Claude Code | `.mcp.json` | `.claude/skills` |
+| Codex | `.codex/config.toml` | `.agents/skills` |
+| OpenCode | `opencode.json` | `.agents/skills` |
+| Pi | none (no MCP client) | `.agents/skills` |
+
+Without `--local` the same command writes to `~/.claude.json`, `~/.codex/config.toml`, `~/.agents/skills` and `~/.claude/skills`.
 
 ### Step 2 · What `orq launch` injects
+
+!!! note "This workspace pays for OpenAI models only"
+    Claude Code runs on Anthropic models through the gateway; `--model openai/gpt-6-luna` fails with `400 Model ... cannot be used with caller-provided anthropic credentials`. Pick one:
+
+    - `orq launch claude --subscription`: your Claude login pays, orq.ai still traces every call.
+    - `orq launch opencode --model openai/gpt-6-luna` or `orq launch codex --model openai/gpt-6-luna`: billed to the workspace.
+
+    ```bash
+    $ orq launch opencode --model openai/gpt-6-luna -- run "Reply with the single word ok"
+    > build · openai/gpt-6-luna
+    ok
+    ```
+
+The dry-run below is the plain `claude` route (no `--subscription`), recorded with Anthropic model ids; yours differs.
 
 ```bash
 $ orq launch claude --dry-run
@@ -109,9 +129,9 @@ env:
   ANTHROPIC_API_KEY=
   ANTHROPIC_AUTH_TOKEN=<redacted>
   ANTHROPIC_BASE_URL=https://my.orq.ai/v3/anthropic
-  ANTHROPIC_DEFAULT_HAIKU_MODEL=anthropic/claude-haiku-4-5
+  ANTHROPIC_DEFAULT_HAIKU_MODEL=anthropic/claude-haiku-5-5
   ANTHROPIC_DEFAULT_OPUS_MODEL=anthropic/claude-opus-5
-  ANTHROPIC_DEFAULT_SONNET_MODEL=anthropic/claude-sonnet-5
+  ANTHROPIC_DEFAULT_SONNET_MODEL=anthropic/claude-sonnet-5-5
   CLAUDE_CODE_ENABLE_TELEMETRY=1
   ORQ_API_KEY=<redacted>
   ORQ_CONFIG_PATH=<session tempdir>/orq-config.json
@@ -130,7 +150,14 @@ Warning: gateway routing sends this session's model calls through the orq.ai AI 
 Warning: gateway routing records each model call twice, once in the AI Router and once in the session trace, so summed costs across both double-count; pass --no-otel to keep one copy
 ```
 
-Four things to notice. `ANTHROPIC_BASE_URL` points at the gateway's Anthropic Messages endpoint, `ANTHROPIC_AUTH_TOKEN` is your orq.ai key, `ANTHROPIC_API_KEY` is set to empty on purpose (a value there makes Claude Code bypass the gateway), and every model id carries the `anthropic/` prefix. MCP is not in the env: `args` carries `--mcp-config` pointing at a temp file, which is how `launch` adds `orq-workspace` for the session. The telemetry and `OTEL_*` variables send the session's traces to the gateway's OTEL endpoint, and the two warnings say what that costs in double counting.
+| Variable | Value | Why |
+|---|---|---|
+| `ANTHROPIC_BASE_URL` | `https://my.orq.ai/v3/anthropic` | the gateway's Messages endpoint |
+| `ANTHROPIC_AUTH_TOKEN` | your orq.ai key | auth |
+| `ANTHROPIC_API_KEY` | empty on purpose | a value makes Claude Code bypass the gateway |
+| `OTEL_*`, telemetry | the gateway's OTEL endpoint | session traces (hence the double-count warning) |
+
+MCP is not in the env: `args` carries `--mcp-config` pointing at a temp file, which is how `launch` adds `orq-workspace`.
 
 ```bash
 $ orq launch opencode --dry-run
@@ -147,13 +174,11 @@ note:   a real run links 14 skills into /Users/arian/conductor/workspaces/orq-wo
 Note: ORQ_API_KEY may not belong to the workspace 'orq auth login' selected; the key wins. Pass --model against that workspace's catalog, or re-run 'orq setup' to mint a key for the one you logged into.
 ```
 
-OpenCode gets its whole provider config through one env var, with the model list pulled from your workspace's enabled catalog, so its model picker shows exactly what the gateway allows. Codex gets `-c model_provider=orq -c model_providers.orq.base_url=https://my.orq.ai/v3/router -c model_providers.orq.wire_api=responses` on the command line instead.
-
-Either way, every model call the agent makes is a trace with tokens, latency and cost, and Budgets and rate limits apply to it. The docs say so in one line: "Every call is traced with cost, tokens, and latency, and Budgets and rate limits apply" ([CLI reference](https://docs.orq.ai/reference/cli)).
+OpenCode gets its provider config through one env var, with the model list from your workspace's enabled catalog. Codex gets `-c model_provider=orq ... wire_api=responses` flags instead. Either way every model call is a trace with tokens, latency and cost, and budgets and rate limits apply ([CLI reference](https://docs.orq.ai/reference/cli)).
 
 ### Step 3 · The skills that ship in the CLI
 
-`orq doctor -o json` reports the skills bundle (`"id": "skills"`, `"version": "415edd51..."`). The files are materialized under `~/.orq/snapshot/gen-<fingerprint>/` and symlinked into each agent's skills directory; `~/.orq/materialized-skills.json` records every link.
+The binary bundles the skills; they are symlinked into each agent's skills directory (`~/.orq/materialized-skills.json` lists every link).
 
 ```bash
 $ make module M=coding-agents     # step 3 lists them from the snapshot
@@ -179,28 +204,20 @@ snapshot : ~/.orq/snapshot/gen-<fingerprint>
 next     : paste a skill name into your coding agent's prompt, e.g. 'use the orq-setup-observability skill'
 ```
 
-Fourteen skills, one workflow each. The name links to the `SKILL.md` that the agent reads; the docs catalog at [orq.ai skills](https://docs.orq.ai/ai-studio/integrations/code-assistants/orq-skills#skills) has the same list with longer descriptions.
+Fourteen skills, one workflow each. Docs catalog: [orq.ai skills](https://docs.orq.ai/ai-studio/integrations/code-assistants/orq-skills#skills). Start with `orq-setup-observability` in a new repo.
 
-| Skill | Module | What it does |
-|---|---|---|
-| [`orq-setup-observability`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-setup-observability/SKILL.md) | 00 | instrument an app: gateway proxy or OpenTelemetry, `@traced`, trace enrichment |
-| [`orq-analyze-trace-failures`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-analyze-traces/SKILL.md) | 07 | read production traces, build a failure taxonomy (repo name is now `orq-analyze-traces`) |
-| [`orq-build-evaluator`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-build-evaluator/SKILL.md) | 07 | create a validated Pass/Fail LLM-as-a-Judge evaluator |
-| [`orq-evaluator-alignment`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-evaluator-alignment/SKILL.md) | 07 | align an existing judge to human labels and rewrite its prompt |
-| [`orq-build-agent`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-build-agent/SKILL.md) | 08 | design and create an Agent with tools, instructions, knowledge base, memory |
-| [`orq-generate-synthetic-dataset`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-generate-synthetic-dataset/SKILL.md) | 09 | generate, expand and clean an evaluation dataset |
-| [`orq-run-experiment`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-run-experiment/SKILL.md) | 09 | create and run an Experiment against a dataset with evaluators |
-| [`orq-invoke-deployment`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-invoke-deployment/SKILL.md) | 11 | call a deployment, agent or model via SDK or HTTP |
-| [`orq-compare-agents`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-compare-agents/SKILL.md) | 11 | compare orq.ai, LangGraph, CrewAI, OpenAI Agents SDK or Vercel agents on one dataset |
-| [`evaluatorq`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/evaluatorq/SKILL.md) | 11 | write and run an evaluatorq script with custom scorers |
-| [`orq-simulate-agent`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-simulate-agent/SKILL.md) | 11 | multi-turn simulations with `simulate()` and a built-in judge |
-| [`orq-red-team`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-red-team/SKILL.md) | 12 | OWASP-ASI and OWASP-LLM attacks through the evaluatorq CLI |
-| [`orq-manage-skills`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-manage-skills/SKILL.md) | — | list, create, update, retire platform Skills (the entity, formerly Snippets) |
-| [`orq-optimize-prompt`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-improve-agent/SKILL.md) | — | analyze and rewrite a system prompt against a guidelines framework (repo name is now `orq-improve-agent`) |
+| Skill | What it does |
+|---|---|
+| `orq-setup-observability` | instrument an app: gateway proxy or OpenTelemetry, `@traced`, trace enrichment |
+| `orq-build-agent` | design and create an Agent with tools, instructions, knowledge base, memory |
+| `orq-analyze-trace-failures` | read production traces, build a failure taxonomy |
+| `orq-build-evaluator`, `orq-evaluator-alignment` | create a Pass/Fail judge; align it to human labels |
+| `orq-generate-synthetic-dataset`, `orq-run-experiment` | build an evaluation dataset; run an experiment on it |
+| `orq-invoke-deployment` | call a deployment, agent or model via SDK or HTTP |
+| `evaluatorq`, `orq-compare-agents`, `orq-simulate-agent`, `orq-red-team` | evaluation scripts, framework comparisons, multi-turn simulation, adversarial attacks |
+| `orq-manage-skills`, `orq-optimize-prompt` | platform Skills; rewrite a system prompt |
 
-The docs catalog adds a fifteenth, [`orq-cli`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-cli/SKILL.md), that the binary does not bundle yet.
-
-The Claude Code slash commands `/orq:quickstart`, `/orq:workspace [section]`, `/orq:traces [--status error] [--last 24h]`, `/orq:models [term]` and `/orq:analytics [--last 24h] [--group-by model]` come from the Claude Code plugin, not from the CLI: `claude plugin marketplace add orq-ai/assistant-plugins` then `claude plugin install orq-skills@orq-claude-plugin`. Use one path or the other for MCP, or you end up with the server registered twice ([orq.ai skills](https://docs.orq.ai/ai-studio/integrations/code-assistants/orq-skills)).
+Claude Code only: the `/orq:*` slash commands come from the plugin (`claude plugin marketplace add orq-ai/assistant-plugins`, then `claude plugin install orq-skills@orq-claude-plugin`), not the CLI. Use the plugin or `orq connect` for MCP, not both, or the server is registered twice.
 
 ### Step 4 · The orq.ai MCP server, by hand
 
@@ -212,33 +229,22 @@ $ claude mcp add --transport http orq https://my.orq.ai/v2/mcp --header "Authori
 $ codex mcp add orq-workspace --url https://my.orq.ai/v2/mcp --bearer-token-env-var ORQ_API_KEY
 ```
 
-The documented tool list has 38 tools in 11 categories. Each has a one-line description in the [Available Tools](https://docs.orq.ai/ai-studio/integrations/code-assistants/orq-mcp#available-tools) table on docs.orq.ai:
+The docs list 38 tools in 11 categories (agents, analytics, datasets, deployments, evaluators, experiments, models, search, skills, traces, workspace): [Available Tools](https://docs.orq.ai/ai-studio/integrations/code-assistants/orq-mcp#available-tools).
 
-| Category | Tools | What they do |
-|---|---|---|
-| Agents | `get_agent`, `create_agent`, `update_agent`, `invoke_agent`, `retrieve_agent_response` | read, create and version an Agent; invoke it through the Responses API |
-| Analytics | `get_analytics_overview`, `query_analytics` | workspace snapshot; drill-down with filters and grouping |
-| Dataset | `create_dataset`, `list_datapoints`, `create_datapoints`, `update_datapoint`, `delete_datapoints`, `delete_dataset` | datasets and their rows, 100 datapoints per call |
-| Deployments | `create_deployment`, `get_deployment` | deployments by key |
-| Evaluator | `get_llm_eval`, `get_python_eval`, `create_llm_eval`, `create_python_eval`, `update_llm_eval`, `update_python_eval` | LLM-as-a-Judge and Python evaluators |
-| Experiment | `list_experiment_runs`, `get_experiment_run`, `create_experiment` | runs, exports (JSON/JSONL/CSV), experiments from a dataset |
-| Models | `list_models`, `invoke_model` | the workspace's model catalog; a direct model call |
-| Search | `search_entities`, `search_directories`, `search_docs` | find any entity or directory; query the orq.ai docs |
-| Skills | `create_skill`, `update_skill`, `get_skill`, `list_skills`, `delete_skill` | platform Skills, the entity |
-| Traces | `list_traces`, `get_span`, `list_spans` | traces by model, type, project, thread, time; spans compact or full |
-| Workspace | `delete_entity` | delete any entity by type and id |
-
-The live server exposes a few more (orqi counts 43 after filtering three invocation tools), so treat the docs table as the stable core.
-
-This is orq.ai's own MCP server, the one coding assistants talk to. It is not the MCP Portal of the mcp-gateway module, where "MCP Server" means a third-party server that orq.ai connects to and re-exposes to Agents and to the MCP Gateway at `/v3/mcp/<key>`.
+This is orq.ai's own MCP server, for coding assistants. It is not the MCP gateway you see at 14:15, which re-exposes third-party MCP servers to agents.
 
 ### Step 5 · A coding session is a set of traces
 
-This workspace already has one: a headless run from the orqi module, `orq launch claude -- -p "run orq doctor and summarise in three lines"`. Find it by session id:
+Run your agent once, then list sessions (output step 4):
 
 ```bash
+$ orq launch claude --subscription -- -p "Reply with the single word ok"   # or your OpenCode/Codex line from step 2
 $ make module M=coding-agents     # step 4
 ```
+
+`run.py` step 4 only matches `messages.anthropic` spans. A run on OpenAI (OpenCode, Codex) shows `sessions : 0` there; use the Studio instead: **Traces**, filter model `openai/gpt-6-luna`, or `orq traces search --from 1h --to now`.
+
+Sample from an earlier run (ids and costs differ):
 
 ```text
 ── Step 4 · Coding-agent sessions as traces ───────────
@@ -251,8 +257,10 @@ session  : <trace-id>  calls=1 model=gpt-6-luna tokens=777 cached=0 cost=$0.0001
 query    : orq traces query-oql --from 24h --to now --oql 'fetch traces | filter session_id == "<trace-id>"'
 session  : <trace-id>  calls=1 model=gpt-6-luna tokens=1203 cached=1099 cost=$0.0000
 query    : orq traces query-oql --from 24h --to now --oql 'fetch traces | filter session_id == "<trace-id>"'
-next     : open https://my.orq.ai/traces and filter by model anthropic/claude-sonnet-5
+next     : open https://my.orq.ai/traces and filter by model openai/gpt-6-luna
 ```
+
+One earlier Claude session, call by call:
 
 ```bash
 $ orq traces query-oql --from 24h --to now --oql 'fetch traces | filter session_id == "45561444-0188-4a37-b50c-483de2e28e6c"' -o json \
@@ -266,35 +274,30 @@ eaa1e73e096dc8913d41486379d8c3fa	messages.anthropic	0.0160852	64234	99
 d2ac649ee129cf82cc08178feff8bfd0	messages.anthropic	0.160754	63258	261
 ```
 
-Four model calls, one `session_id`, thirty cents, for a prompt that produced three lines of text. Open `d2ac649ee129cf82cc08178feff8bfd0` in the Studio: the span is `span.responses` on route `/v1/messages`, model `anthropic/claude-sonnet-5`, `tools.count` 36, and the cost is almost all `cache_write_cost` (0.158 of 0.161) because the first turn writes the 63k-token system prompt and tool catalog into the prompt cache. The next turns read it back (`prompt_cached_tokens` 63256 and 64232) and cost a tenth. The `metadata` block carries `x-claude-code-session-id`, `user-agent: claude-cli/2.1.265` and `anthropic-beta`, and `orq.coding_assistant.session_id` is what the Studio groups on.
-
-Codex works the same way by design: it sends a stable session id with each Responses request and the gateway groups the round-trips of one run into a session ([Codex](https://docs.orq.ai/ai-studio/integrations/code-assistants/codex), release 4.14). No Codex session was run in this workspace, so that shape is documented, not verified here.
+Four model calls, one `session_id`, thirty cents for three lines of text. In the Studio, the most expensive call is almost all `cache_write_cost`: the first turn writes the 63k-token system prompt and tool catalog into the prompt cache, later turns read it back at a tenth of the price. `orq.coding_assistant.session_id` is what the Studio groups on. Codex sends a stable session id per run and is grouped the same way ([docs](https://docs.orq.ai/ai-studio/integrations/code-assistants/codex)); not verified in this workspace.
 
 ### Step 6 · Apply it to your own repo
 
-The [wrap-up page](https://orq-ai.github.io/orq-workshop/start/wrap-up/) takes your own repository around the loop once, with the skills you just listed doing most of the work. It starts with `orq connect --local --dry-run` in that repo.
+The [wrap-up page](https://orq-ai.github.io/orq-workshop/start/wrap-up/) takes your own repository around the loop once, with the skills above. Checklist for your repo: `orq connect --local --dry-run`, then `orq connect --local`, then paste `orq-setup-observability`.
 
 ## With your coding agent
 
 ```bash
-$ orq launch claude
+$ orq launch claude --subscription     # or: orq launch opencode --model openai/gpt-6-luna
 ```
 
 Paste `agent_prompt.md`:
 
 <blockquote class="agent-prompt-frame" markdown>
-Read AGENTS.md. Run `orq connect --status`. Then use the setup-observability skill on this repo and tell me the three changes you would make, without applying them.
+Read AGENTS.md. Run `orq connect --status`. Then use the setup-observability skill on this repo and tell me the three changes you would make, without applying them. For each change say which file, why, and what it adds to the trace (metadata, thread, identity, span names). End with the `orq traces search` command I would run to verify the first change worked.
 </blockquote>
-
-While it thinks, run `make module M=coding-agents` in another terminal: the session you are in should appear as a new session id in step 4.
 
 ## Done when
 
-- [ ] `orq connect --status` lists at least one agent, and you can say which file `--local` would write for it
-- [ ] `orq launch claude --dry-run` shows `ANTHROPIC_BASE_URL=https://my.orq.ai/v3/anthropic` and an empty `ANTHROPIC_API_KEY`
-- [ ] You can name the fourteen bundled skills and the skill you would paste first in a new repo
-- [ ] `make module M=coding-agents` step 4 shows a session id per run with its calls and a cost
-- [ ] You can explain the difference between the orq.ai MCP server and the MCP Gateway of the mcp-gateway module
+- [ ] `orq connect --status` lists the agent states, and you can say which file `--local` would write for yours
+- [ ] You saw the env `orq launch --dry-run` injects (gateway base URL, empty `ANTHROPIC_API_KEY`)
+- [ ] You know the skill to paste first in a new repo
+- [ ] Your session shows as traces with a cost (Studio or step 4)
 
 ## Gotchas
 
@@ -307,17 +310,13 @@ While it thinks, run `make module M=coding-agents` in another terminal: the sess
 
 More, including SDK and CLI version notes: [Known issues](https://orq-ai.github.io/orq-workshop/reference/known-issues/).
 
-## New in orq.ai 4.15 and 4.16
-
-Eight coding agents (Claude Code, Codex, OpenCode, Kimi Code, Kilo, Pi, GitHub Copilot CLI, Gemini CLI) are wired with `orq connect` per capability or run through `orq launch` ([release 4.15](https://docs.orq.ai/changelog/release-4-15)). Install the orq.ai skills in any of them with `npx skills add orq-ai/assistant-plugins` ([release 4.16](https://docs.orq.ai/changelog/release-4-16)).
-
 ## Go further
 
 `ANTHROPIC_CUSTOM_HEADERS=$'X-ORQ-METADATA-REPO: acme-api\nX-ORQ-METADATA-TICKET: PROJ-123'` tags every Claude Code request with metadata, since the agent cannot change the request body. Combine it with a per-identity budget from the budgets-and-keys module and you have a spend cap per developer.
 
 ## End state
 
-A dry-run of every file `orq connect` would touch, the exact env `orq launch` injects, the list of skills that ship in the CLI, one coding-agent session visible as traces with its cost, and a checklist to repeat this in your own repo, all in your workspace under the `ws-` prefix (`make reset-workspace` removes them). Next: [Troubleshooting with orqi](https://orq-ai.github.io/orq-workshop/modules/orqi/).
+The wiring, the launch env, the skills and one traced session. Next: [Tracing](https://orq-ai.github.io/orq-workshop/modules/tracing/).
 
 ## Official docs
 

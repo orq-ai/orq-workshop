@@ -40,7 +40,7 @@ VULNERABLE = (DATA_DIR / "vulnerable_instructions.md").read_text()
 PLUGIN = {"id": "pii_redaction", "language": "en", "on_failure": "passthrough"}
 RULE_NAME = settings.key("guardrail-rule-pii")
 CHANNEL = "ws-guardrails"
-CEL = f'metadata["channel"] == "{CHANNEL}"'  # `metadata.channel` is rejected: metadata is a map in the rule CEL
+CONDITION = f'metadata["channel"] == "{CHANNEL}"'  # metadata["channel"]; dot access (`metadata.channel`) is rejected
 RULE_PROPAGATION_SECONDS = 8  # a new or changed rule takes a few seconds to reach the gateway
 TRACES_URL = f"{settings.base_url}/traces"
 
@@ -129,7 +129,7 @@ def ensure_rule(project: str | None) -> str:
         "display_name": name,
         "description": f"Workshop: block PII on input for calls tagged channel={CHANNEL}",
         "enabled": True,
-        "expression": {"cel": CEL},
+        "expression": {"cel": CONDITION},
         "guardrails": [{"id": "orq_pii_detection", "execute_on": "input"}],
     }
     if project:
@@ -330,8 +330,8 @@ print(f"reason   : {(block or {}).get('failures', [{}])[0].get('reason')}")
 
 # %% [markdown]
 # Now the same PII check as a **rule**: no `guardrails` in the request, the gateway decides from a
-# CEL match on request metadata. The rule is scoped to the project; a workspace-wide rule affects
-# everyone's traffic, so the CEL is gated on a tag nobody else sends.
+# rule condition on request metadata. The rule is scoped to the project; a workspace-wide rule affects
+# everyone's traffic, so the condition is gated on a tag nobody else sends.
 #
 # (c) Create the project rule, wait for it to propagate, send one tagged call. A project rule only
 # matches requests that belong to the project. A key from `orq setup --local` is project-scoped and
@@ -341,10 +341,10 @@ print(f"reason   : {(block or {}).get('failures', [{}])[0].get('reason')}")
 # (d) Only when the project rule did not match: fall back to a workspace-wide rule with the same
 # metadata gate. The gate is the blast radius: only calls tagged `channel=ws-guardrails` are checked.
 #
-# (e) The same question without the tag: the CEL does not match, so no guardrail runs.
+# (e) The same question without the tag: the condition does not match, so no guardrail runs.
 #
 # (f) Disable the active rule, wait for the change to propagate, and prove the tagged call passes
-# again. Disabling is how you switch a rule off in an incident without losing its CEL.
+# again. Disabling is how you switch a rule off in an incident without losing its condition.
 #
 # (g) Delete every rule this step created, so nothing keeps guarding traffic after the workshop.
 # (c) to (g) sit in one cell under one `try/finally`: a gateway error halfway through must not
@@ -366,7 +366,7 @@ try:
     print("── Step 4c · A project-scoped guardrail rule ──────────")
     print(f"rule     : {RULE_NAME} ({project_rule_id})")
     print(f"project  : {pid}")
-    print(f"cel      : {CEL}")
+    print(f"condition: {CONDITION}")
     if block:
         print(f"tagged   : HTTP {block['_status']} {block.get('code')} (project rule matched: this key is project-scoped)")
         active_rule_id = project_rule_id
@@ -383,7 +383,7 @@ try:
         time.sleep(RULE_PROPAGATION_SECONDS)
         result, block = blocked_by_guardrail(lambda: chat(PII_QUESTION, client=client, extra_body=tag))
         print(f"rule     : {RULE_NAME}-ws ({active_rule_id})")
-        print("project  : <workspace>, same cel")
+        print("project  : <workspace>, same condition")
         print(f"tagged   : HTTP {block['_status'] if block else 200} {(block or {}).get('code')} (workspace rule matched)")
 
     # (e) untagged call
@@ -446,5 +446,5 @@ print(f"next     : open {TRACES_URL}, filter the last 5 minutes, look for the sh
 #   deployments. The `except` branch is the hand-off to a human, not a retry.
 # - Request-level `guardrails` are enforced on `/chat/completions` only (4.14.17); rules apply to
 #   both endpoints and need no change in the request body.
-# - Rule CEL reads `metadata` as a map (`metadata["channel"]`), and a rule without a gate guards
+# - A rule condition reads `metadata` as a map (`metadata["channel"]`), and a rule without a gate guards
 #   everyone's traffic: scope it to a project or a tag.

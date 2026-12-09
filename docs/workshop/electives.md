@@ -10,7 +10,7 @@ You have an agent on orq.ai, or an app behind the gateway, and you know the basi
 |---|---|---|
 | [Managed agents](../modules/managed-agents.md) | the refund agent hosted by orq, with memory | participant key |
 | [Knowledge base and RAG](../modules/knowledge-base.md) | the policy as a knowledge base, hybrid search with rerank | public tunnel |
-| [MCP servers and gateway](../modules/mcp-gateway.md) | one governed MCP endpoint that exposes two of three tools | workspace-wide key |
+| [MCP gateway](../modules/mcp-gateway.md) | one governed MCP endpoint that exposes two of three tools | `orq auth login` (OAuth) |
 | [Advisor and sidekick](../modules/advisor-and-sidekick.md) | a cheap agent that pays for a strong model only at the step that needs it, and the cost split to prove it | participant key |
 
 ## Route and protect
@@ -49,7 +49,7 @@ You have an agent on orq.ai, or an app behind the gateway, and you know the basi
 | Module | You leave with | Needs |
 |---|---|---|
 | [Evaluators and experiments](../modules/evaluators-and-experiments.md) | two evaluators, the ws-refund-eval dataset, an experiment comparing two prompts | participant key |
-| [Agent simulation](../modules/simulation.md) | four simulation runs as Experiments, and the row where an empty answer passed | participant key |
+| [Simulation](../modules/simulation.md) | four simulation runs as Experiments, and the row where an empty answer passed | participant key |
 | [Red teaming](../modules/red-teaming.md) | a vulnerable agent that fails and a fixed one that passes the same OWASP attack set, and a CLI gate that exits 0 or 1 | participant key |
 
 ## Gate and monitor

@@ -5,16 +5,16 @@
 
 ## Starting point
 
-Done: [Gateway](https://orq-ai.github.io/orq-workshop/modules/gateway/).
-Command: `make module M=gateway`. Time: 30 min.
+Done: [Setup](https://orq-ai.github.io/orq-workshop/modules/setup/), [Coding agents](https://orq-ai.github.io/orq-workshop/modules/coding-agents/).
+Command: `make module M=tracing`. Time: 25 min.
 
 ## Goal
 
-Traces you can search by customer and conversation, one trace that reads `refund_turn -> tool -> llm`, a framework traced over OpenTelemetry, and one human rating on an answer. Five steps, one changed line each.
+Traces you can search by customer and conversation, one trace that reads `refund_turn -> tool -> llm`, and one human rating on an answer. Steps 1-3 and 5: one changed line each. Step 4 (a framework over OpenTelemetry) is a trainer demo.
 
 ## Why this matters
 
-The gateway module left traces behind without a line of code. This module makes them yours: named, grouped per customer and conversation, with your own agent loop and tools in the same tree. Every later module (failure analysis, evaluators, red teaming) starts from these traces.
+Your setup call left a trace without a line of code. Here you name it, group it per customer and conversation, and put your own tools in the same tree. Later modules start from these traces.
 
 !!! tip "Why traces, without the code"
     [Academy › Trace](https://orq-ai.github.io/orq-workshop/academy/trace/), 8 minutes: logs versus traces, stepped through on one customer complaint, and the four ways to get traces into orq.ai.
@@ -139,6 +139,8 @@ Approved and recorded on 6 November 2026 with `scripts/recordings/clip-t1.tape`.
 
 ### Step 3 · Your own steps with the orq.ai SDK
 
+Note the underscore: `refund_turn` here, `refund-turn` in step 1.
+
 !!! example "Change · Run · Watch"
     - **Change** `trace_my_steps = False` → `trace_my_steps = True` in `step_3_sdk`.
     - **Run** the script.
@@ -173,11 +175,11 @@ Approved and recorded on 6 November 2026 with `scripts/recordings/clip-t1.tape`.
 
     > Make the step 3 change, rerun, and tell me the order of tool spans and model calls inside the newest trace named `refund_turn`.
 
-### Step 4 · A framework over OpenTelemetry
+### Step 4 · A framework over OpenTelemetry (trainer demo)
 
 !!! example "Change · Run · Watch"
     - **Change** `otel_export = False` → `otel_export = True` in `step_4_framework`.
-    - **Run** `uv sync --extra langgraph` once, then the script.
+    - **Run** the script (setup already installed the `langgraph` extra).
     - **Watch** one trace named `refund_langgraph` with every node, tool and model call of the graph in it.
     - **Why it matters** a team already on a framework keeps it: one setup call and the traces read the same as yours.
 
@@ -209,13 +211,13 @@ Approved and recorded on 6 November 2026 with `scripts/recordings/clip-t1.tape`.
     - **Change** `rating = None` → `rating = "good"` in `step_5_annotation`.
     - **Run** the script.
     - **Watch** `verdict : written`, then the rating on the span in the Studio.
-    - **Why it matters** a human verdict on a real answer is the first row of a dataset; the annotation-queues module collects them at scale.
+    - **Why it matters** a human verdict on a real answer is the first row of a dataset.
 
 === "Studio"
 
     ![Studio: a model span of the refund_turn trace, scrolled to the Rating annotation with good selected, marked 1](assets/studio-step-5.png)
 
-    1. Open step 3's trace and select the last model span.
+    1. Open the trace from step 3 and select the last model span.
     2. Scroll the right panel to **Rating** and click **good**. This is the same write as the code, without the code.
 
 === "Code"
@@ -239,32 +241,23 @@ Approved and recorded on 6 November 2026 with `scripts/recordings/clip-t1.tape`.
 
 - [ ] `orq traces search` filtered on your thread id returns every model call of the conversation
 - [ ] A trace with a root span named `refund_turn` and three `span.agent_tool_execution` children exists
-- [ ] A trace named `refund_langgraph` exists
+- [ ] Demo: you saw a trace named `refund_langgraph`
 - [ ] The `refund_turn` trace carries a `rating` annotation (open it in the Studio, Annotations panel)
 
-Verify all four at once: `make check M=tracing` prints one ✓ or ✗ per item.
+`make check M=tracing` prints one ✓ or ✗ per item.
 
 ## On your app
 
-Forty-five to sixty minutes on your own code. Pick the way in that matches it (the [chooser in the Academy](https://orq-ai.github.io/orq-workshop/academy/trace/) explains each), do it, and find one trace of yours in the Studio.
+Homework or the 16:10 Build block. Pick the way in that fits your code and find one trace of yours in the Studio ([chooser](https://orq-ai.github.io/orq-workshop/academy/trace/)).
 
-=== "AI Gateway"
-
-    Point your OpenAI-compatible client at the gateway (`base_url="https://my.orq.ai/v3/router"`, your orq.ai key), use `provider/model` ids, and send `name`, `identity` and `thread` as top-level body fields, as in step 2.
-
-=== "orq.ai SDK"
-
-    On top of the gateway: decorate your agent turn with `@traced(type="agent")` and each tool with `@traced(type="tool")`, call `setup_otel()` once at start-up, as in step 3.
-
-=== "OpenTelemetry"
-
-    Keep your framework and provider. Follow the setup guide for your framework on [docs.orq.ai](https://docs.orq.ai/ai-studio/observability/quickstart); for LangGraph it is the one call in step 4.
-
-No app at hand? Keep going on the refund agent: rerun the script with a question of your own and find it by its thread.
+| Way in | What to do |
+|---|---|
+| AI Gateway | `base_url="https://my.orq.ai/v3/router"`, your orq.ai key; send `name`, `identity`, `thread` as top-level body fields (step 2) |
+| orq.ai SDK | `@traced(type="agent")` on the turn, `@traced(type="tool")` on each tool (step 3) |
+| OpenTelemetry | Keep your framework; follow the [setup guide](https://docs.orq.ai/ai-studio/observability/quickstart) (step 4) |
 
 ## Gotchas
 
-- `.env` beats the shell: `TRACING=otel uv run ...` still reads `TRACING=gateway` from `.env`. Step 3 forces OpenTelemetry on for itself.
 - On both router endpoints, `identity`, `thread` and `metadata` are top-level body fields. Nested under `orq` they are silently ignored: `identity_id` and `thread_id` stay empty.
 - If you call the gateway from your own code inside a `@traced` function, pass `extra_headers=propagation_headers()`; the automatic `traceparent` injection does not reach the OpenAI client.
 - `orq traces search` needs `--from` and `--to`; relative values are `now-10m` and `now`. Without `ORQ_API_KEY` in the shell the CLI searches the project of your `orq` session, which is not necessarily this one.
@@ -277,13 +270,13 @@ More, including SDK and CLI version notes: [Known issues](https://orq-ai.github.
 ??? note "Demo rhythm, where people get stuck, timing"
     **Demo rhythm (5 beats).** Open Traces and show the unnamed calls from the gateway module. Make change 1 live and refresh. Make change 3 and open the tree: point at the tool output, "this is what logs never had". Show the LangGraph trace's graph view for the framework users in the room. Rate one answer and say where ratings go next.
 
-    **Where people get stuck.** Searching the wrong project from the CLI (`ORQ_API_KEY` not exported). Waiting less than ten seconds for a trace to be indexed. Step 4 without `uv sync --extra langgraph`.
+    **Where people get stuck.** Searching the wrong project from the CLI (`ORQ_API_KEY` not exported). Waiting less than ten seconds for a trace to be indexed. Step 4 without the `langgraph` extra (the setup module installs it).
 
-    **Timing.** Steps 1 and 2 take 10 minutes, step 3 takes 10, steps 4 and 5 take 10. "On your app" adds 45 to 60.
+    **Timing.** Steps 1 and 2: 8 min. Step 3: 8. Step 4 demo: 5. Step 5: 4.
 
 ## End state
 
-Traces you can search by customer and conversation, one trace that reads `refund_turn -> tool -> llm`, one `refund_langgraph` trace and one human rating, all in your project (`make reset-workspace` removes the `ws-` entities). Next: [Managed agents](https://orq-ai.github.io/orq-workshop/modules/managed-agents/).
+Traces you can search by customer and conversation, one trace that reads `refund_turn -> tool -> llm`, one `refund_langgraph` demo trace and one human rating, all in your project (`make reset-workspace` removes the `ws-` entities). Next: [MCP gateway](https://orq-ai.github.io/orq-workshop/modules/mcp-gateway/).
 
 ## Official docs
 

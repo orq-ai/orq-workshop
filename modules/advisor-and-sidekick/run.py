@@ -12,7 +12,7 @@
 # |---|---|
 # | **Time** | 30 min |
 # | **Prerequisites** | the managed-agents module, `make seed-workspace` |
-# | **You will have** | a refund agent that consults `gpt-5.6-sol` only before a refusal and delegates the closing note to `gpt-5.4-nano`, with the cost of each choice read off one trace |
+# | **You will have** | a refund agent that consults `gpt-6.2-sol` (STRONG_MODEL) only before a refusal and delegates the closing note to `gpt-6-luna` (MODEL), with the cost of each choice read off one trace |
 #
 # This file is both the solution script (`make module M=advisor-and-sidekick`) and the notebook source (`make notebooks`).
 # Run the cells top to bottom.
@@ -32,6 +32,7 @@ from app.refund_agent.tools import OrderStore, dispatch
 AGENT = ensure_delegating_agent()  # ws-refund-agent-delegating
 BASE = settings.key("refund-agent")  # ws-refund-agent, for comparison
 BROKEN = settings.key("refund-agent-delegating-broken")  # step 5
+MISSING_MODEL = f"{settings.model.split('/')[0]}/gpt-does-not-exist"  # step 5: an id no provider serves
 QUESTION = "Refund ord_a6 please, the frame arrived scratched."  # EUR 620: above the limit, so a refusal is coming
 DELEGATION_ITEMS = ("orq:advisor", "orq:sidekick")  # the output items the platform adds when a tool ran server-side
 
@@ -189,8 +190,8 @@ print("next     : the advisor got the transcript too; the sidekick got only the 
 # ## Step 4 · Read the cost split in the trace
 #
 # Each secondary call goes through the AI Gateway on its own, so it is metered on its own and
-# appears as a nested span: `advisor` (span.tool) > `chat gpt-5.6-sol`, `sidekick` > `chat gpt-5.4-nano`.
-# Sum the agent's own `chat openai/gpt-5.6-luna` spans and compare. This is the number that says
+# appears as a nested span: `advisor` (span.tool) > `chat gpt-6.2-sol`, `sidekick` > `chat gpt-6-luna`.
+# Sum the agent's own `chat openai/gpt-6-luna` spans and compare. This is the number that says
 # whether the escalation was worth it.
 
 # %%
@@ -233,14 +234,14 @@ try:
 except Exception:  # noqa: BLE001  not there yet: build it once, the same way make seed-workspace built the working one
     ensure_delegating_agent(
         name="refund-agent-delegating-broken",
-        advisor_model="openai/gpt-does-not-exist",
+        advisor_model=MISSING_MODEL,
     )
     print(f"created  : {BROKEN}")
 
 broken_turn = run_agent(BROKEN, QUESTION)
 advisor_item = next((item for item in broken_turn["items"] if item["type"] == "orq:advisor"), None)
 
-print(f"agent    : {BROKEN} (advisor on openai/gpt-does-not-exist)")
+print(f"agent    : {BROKEN} (advisor on {MISSING_MODEL})")
 print(f"tools    : {' → '.join(broken_turn['tool_calls'])}")
 print(f"answered : {'yes' if broken_turn['text'] else 'no'}")
 print(f"advisor  : {str(advisor_item.get('result') if advisor_item else None)[:100]!r}")

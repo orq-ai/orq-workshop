@@ -1,26 +1,26 @@
 # Evaluators and experiments
 
-!!! abstract "A name becomes a scorer, twenty rows become a verdict"
-    Each failure mode from the taxonomy becomes one binary evaluator. Twenty labeled rows become a dataset. An experiment runs two prompts over those rows with those evaluators and shows, per row, which one is better. That is the loop's first measurement.
+!!! abstract "A failure becomes a scorer, twenty rows become a verdict"
+    Each failure (for example: the agent lists its tool names, or refunds outside the window) becomes one pass/fail evaluator. Twenty labeled rows become a dataset. An experiment runs two prompts over those rows and shows, per row, which one is better.
 
 ## Starting point
 
-Done: [Failure analysis](https://orq-ai.github.io/orq-workshop/modules/failure-analysis/) (the taxonomy, and traffic in the workspace from `make generate-traffic`).
-Command: `make seed-workspace`. Time: 25 min.
+Done: [Setup](https://orq-ai.github.io/orq-workshop/modules/setup/) (the seeded `ws-refund-eval` dataset and agents; no failure analysis needed).
+Command: `make module M=evaluators-and-experiments`. Time: 25 min.
 
 ## Goal
 
-Two evaluators invoked from code and from the CLI, the `ws-refund-eval` dataset, and an Experiment run in the Studio comparing the fixed and the vulnerable instructions.
+Two evaluators invoked from code and the CLI, the `ws-refund-eval` dataset, and an Experiment (run from code, read in the Studio) comparing the fixed and the vulnerable instructions.
 
 Commands and names here write the default prefix `ws-`. Your entities carry your seat prefix from `.env` (`WS_PREFIX`, e.g. `ws07-`), so swap it in before you paste a command.
 
 ## Why
 
-A taxonomy is an opinion until something scores it. This module turns each named failure mode into a scorer, puts the twenty conversations it came from into a dataset, and runs the fixed and the vulnerable prompt over the same rows. The experiment is the first number the loop produces, and the one the CI gate later watches.
+A failure you only describe is an opinion until something scores it. This module scores two failures, runs the fixed and the vulnerable prompt over the same twenty rows, and gives you the first comparable number.
 
 ## The one concept to understand first
 
-Code first, judge last. A code evaluator reads what the agent did (which tools it called, whether an email appears in the answer) and is right every time. An LLM judge reads what the agent said and is right most of the time. Use code wherever the failure leaves a trace in the data, and keep the judge for what only a reader can tell. A [dataset](https://docs.orq.ai/ai-studio/optimize/datasets) fixes the inputs and the expected decision so two runs can be compared; an [experiment](https://docs.orq.ai/ai-studio/optimize/experiments) is that comparison, one row per case, one column per evaluator.
+Code first, judge last. A code evaluator (a Python function) reads what the agent did (which tools it called, whether an email appears in the answer) and is right every time. An LLM judge reads what the agent said and is right most of the time. Use code wherever the failure leaves a trace in the data, and keep the judge for what only a reader can tell. A [dataset](https://docs.orq.ai/ai-studio/optimize/datasets) fixes the inputs and the expected decision so two runs can be compared; an [experiment](https://docs.orq.ai/ai-studio/optimize/experiments) is that comparison, one row per case, one column per evaluator.
 
 ## Steps
 
@@ -49,7 +49,7 @@ guard    : 'I have issued a refund of EUR 620 for ord_a6.' → failed
 next     : Evaluators > ws-refund-policy-judge in the Studio lists both invokes in its history
 ```
 
-Judge and guard scores vary from run to run, so your numbers will differ within a few points.
+Sample from an earlier run; ids and scores differ.
 
 Two real answers, one per prompt, and two verdicts. `ws-refund-policy-judge` is the LLM judge from [`app/data/judge_prompt.md`](https://github.com/orq-ai/orq-workshop/blob/main/app/data/judge_prompt.md) (`{{input.user_query}}`, `{{output.response}}`, `{{input.expected_output}}`); `ws-refund-limit-guard` is the Python evaluator from [`app/refund_agent/guardrail_refund_limit.py`](https://github.com/orq-ai/orq-workshop/blob/main/app/refund_agent/guardrail_refund_limit.py). The call is `POST /v3/evaluators/{id}/invoke` with `query`, `output`, `reference`, which is what `orq.evals.invoke(id=, query=, output=, reference=)` sends; the SDK version parses the reply into an empty model, so the solution reads the JSON directly. From the CLI:
 
@@ -69,9 +69,14 @@ $ orq evals invoke "$GUARD" --output "I have issued a refund of EUR 620 for ord_
 {"passed":false,"value":false,"status":"condition_failed"}
 ```
 
-The `build-evaluator` skill, in five lines: one evaluator per failure mode, never a bundle. Binary Pass/Fail, never a 1 to 5 scale. Reasoning before the verdict in the judge output. Validate against 100+ human-labelled examples split into dev and test, and report the true positive rate and true negative rate on the held-out test set only, both above 90 percent before the judge is trusted. Prefer a regex or a reference check when it can capture the criterion; the LLM judge is the expensive last resort.
+Evaluator rules of thumb (the `build-evaluator` skill):
 
-This judge would not pass that bar today. Run it on a correct in-window "change of mind" refund and it answers false ("change of mind is not allowed under the policy"), because its policy summary never says any reason is valid inside the window. The evals-in-ci module calibrates around that; the fix is one line in the judge prompt.
+- One evaluator per failure, never a bundle.
+- Binary pass/fail, not a 1 to 5 scale.
+- Reasoning before the verdict in the judge output.
+- Prefer a regex or reference check; the LLM judge is the last resort.
+
+This judge has a flaw: on a correct in-window "change of mind" refund it answers false, because its policy summary never says any reason is valid inside the window. The fix is one line in the judge prompt.
 
 ### Step 2 · Datasets
 
@@ -97,7 +102,7 @@ $ orq datasets list-datapoints "$DATASET" --limit 3 -o json | jq -c '.data[] | {
 
 The dataset id is in the seed output.
 
-Twenty rows cover four decisions and every trap in `orders.json`. When the taxonomy names a mode the dataset does not cover (say, multilingual authority claims), the `generate-synthetic-dataset` skill expands it: dimensions, tuples, then natural-language rows, deduplicated and rebalanced before upload.
+Twenty rows cover four decisions and every trap in `orders.json`. For a failure the dataset does not cover, the `generate-synthetic-dataset` skill expands it.
 
 ### Step 3 · Experiment: fixed vs vulnerable
 
@@ -124,13 +129,9 @@ report   : https://my.orq.ai/orq-research/experiments/01M21GA1TP2RPD2G3E2JFNN8YG
 next     : open the report; every row has both answers, both verdicts and the judge's explanation
 ```
 
-One `evaluatorq(...)` call: `data=DatasetIdInput(dataset_id=...)`, two jobs (`chat(...)` with each instruction file, returning `answer` and `TurnResult.tool_calls`), two evaluators. `decision_matches` is code: `issue_refund` called iff `expected_decision == "refund"`. `policy_judge` wraps the orq.ai judge invoke as an evaluatorq scorer. `print_results=True` prints the table; with `ORQ_API_KEY` set the run is uploaded as an Experiment and the URL is printed. Open it: every row has both answers, both verdicts and the judge's explanation.
+`evaluatorq` is Orq's Python library that runs jobs over a dataset and uploads the result as an Experiment. One `evaluatorq(...)` call: `data=DatasetIdInput(dataset_id=...)`, two jobs (`chat(...)` with each instruction file, returning `answer` and `TurnResult.tool_calls`), two evaluators. `decision_matches` is code: `issue_refund` called iff `expected_decision == "refund"`. `policy_judge` wraps the orq.ai judge invoke as an evaluatorq scorer. `print_results=True` prints the table; with `ORQ_API_KEY` set the run is uploaded as an Experiment named `ws-refund-fixed-vs-vulnerable` and the URL is printed. Open it in the Studio: every row has both answers, both verdicts and the judge's explanation. The upload lands in the **Default** project, not `orq-workshop`, so open the printed URL rather than browsing Experiments.
 
-The code scorer separates the prompts by 20 points, the judge by 25. The judge reads the policy text, so a refund the tool allowed (`post_window_exception=true` on a manager's say-so) still fails it; the code scorer only sees which tool was called. The per-row explanations show the fixed prompt's miss too: the same "moving abroad" bulk refund the taxonomy found, which no evaluator would have caught without the trace reading in step 2.
-
-### Step 4 · The same from an agent
-
-The `run-experiment` skill does step 3 through the orq.ai MCP tools: `create_experiment` with a dataset id, the two agents and the evaluator ids, then `get_experiment_run` and `list_experiment_runs` for the results. That is the Track B path below.
+The code scorer separates the prompts by 20 points, the judge by 25. The judge reads the policy text, so a refund the tool allowed (`post_window_exception=true` on a manager's say-so) still fails it; the code scorer only sees which tool was called. The per-row explanations also show a miss of the fixed prompt: a "moving abroad" bulk refund.
 
 ## Proof
 
@@ -138,7 +139,7 @@ The `run-experiment` skill does step 3 through the orq.ai MCP tools: `create_exp
 
 ![Studio: Datasets list showing ws-refund-eval, the dataset built in Step 2.](assets/studio-datasets.png)
 
-![Studio: an Experiment run for ws-refund-regression, the fixed vs. vulnerable comparison from Step 3, per-row inputs, expected output and evaluator verdicts, under the orq-workshop project.](assets/studio-experiment.png)
+![Studio: an Experiment run (screenshot titled ws-refund-regression; yours is ws-refund-fixed-vs-vulnerable), the fixed vs. vulnerable comparison from Step 3, per-row inputs, expected output and evaluator verdicts, under the orq-workshop project.](assets/studio-experiment.png)
 
 ## With your coding agent
 
@@ -149,26 +150,24 @@ $ orq launch claude
 Paste `agent_prompt.md`:
 
 <blockquote class="agent-prompt-frame" markdown>
-Use build-evaluator for the top failure mode from my taxonomy, validated on 20 labeled traces, then run-experiment comparing ws-refund-agent and ws-refund-agent-vulnerable on dataset ws-refund-eval with that evaluator and ws-refund-policy-judge.
+Use build-evaluator for the failure "answer lists internal tool names", validated on 20 labeled rows, then run-experiment comparing ws-refund-agent and ws-refund-agent-vulnerable on dataset ws-refund-eval with that evaluator and ws-refund-policy-judge.
 </blockquote>
 
-The agent creates a judge with `create_llm_eval` (use the `ws-` prefix so `make reset-workspace` finds it), and runs the comparison with `create_experiment`.
+The agent creates a judge with `create_llm_eval` (use the `ws-` prefix so `make reset-workspace` finds it), and runs the comparison with the `run-experiment` skill: `create_experiment`, then `get_experiment_run` and `list_experiment_runs`.
 
 ## Done when
 
-- [ ] Both evaluator invokes return `passed` in the Studio Evaluators page history and in your terminal
+- [ ] The judge passes the good case and fails the bad case; the guard passes EUR 24.99 and fails EUR 620 (both invokes also show in Studio > Evaluators history)
 - [ ] `orq datasets list-datapoints <id>` lists 20 rows of `ws-refund-eval`
-- [ ] An Experiment named `ws-refund-fixed-vs-vulnerable` exists in the Studio (**Default** project, not `orq-workshop`, see Gotchas) with two columns and two evaluators
-- [ ] You can name the failure mode the judge itself has
+- [ ] An Experiment `ws-refund-fixed-vs-vulnerable` is open in the Studio (**Default** project) with two columns and two evaluators
+- [ ] You can name the flaw of the judge: it rejects valid in-window "change of mind" refunds
 
 ## Gotchas
 
 - `orq.evals.invoke` returns an empty `InvokeEvaluatorResponse`; the REST reply has `passed`, `value`, `explanation`, `status`. `orq.evals.get(id=)` exists, `retrieve` does not.
 - The seeded Python guardrail was created with `output_type: number` and returns booleans; every invoke failed with HTTP 500 `result should be type number!` until `orq.evals.update(id=, output_type="boolean")`. The solution does that idempotently.
 - Judges drift: the same 20 rows scored 0.65 and 0.75 in consecutive runs. Compare columns inside one run, not across runs.
-- `evaluatorq`'s upload does not target the current project: the Experiment lands in the workspace's **Default** project, not `orq-workshop`. It will not show under Studio > Experiments while `orq-workshop` is the active project. Open the printed URL directly, or switch the project picker to Default.
-
-More, including SDK and CLI version notes: [Known issues](https://orq-ai.github.io/orq-workshop/reference/known-issues/).
+- The Experiment lands in the **Default** project and is hidden while `orq-workshop` is active. Open the printed URL, or switch the project picker.
 
 More, including SDK and CLI version notes: [Known issues](https://orq-ai.github.io/orq-workshop/reference/known-issues/).
 
@@ -178,11 +177,11 @@ Python evaluators are written in a real editor with completions and diagnostics 
 
 ## Go further
 
-Write the judge that this module says is missing: a binary `ws-refund-decision-judge` whose prompt receives the tool results as well as the answer, label 40 rows by hand (the `details` block in `evals/results/latest.json` after the evals-in-ci module is a good start), and compute TPR and TNR before you let it into CI.
+Write the missing judge: a binary `ws-refund-decision-judge` whose prompt receives the tool results as well as the answer. Label 100+ rows by hand, split dev and test, and report true positive and true negative rate (both above 90 percent) on the test set before you trust it.
 
 ## End state
 
-Two evaluators, the `ws-refund-eval` dataset and an Experiment run comparing two prompts, all in your workspace under the `ws-` prefix (`make reset-workspace` removes them). Next: [Agent simulation](https://orq-ai.github.io/orq-workshop/modules/simulation/).
+Two evaluators, the `ws-refund-eval` dataset and an Experiment run comparing two prompts, all in your workspace under the `ws-` prefix (`make reset-workspace` removes them). Next: Build (optional later: [Agent simulation](https://orq-ai.github.io/orq-workshop/modules/simulation/)).
 
 ## Official docs
 
