@@ -26,3 +26,9 @@ def make_openai_client() -> OpenAI:
 def make_orq() -> Orq:
     """The native orq SDK: agents, knowledge, evals, datasets, traces, budgets, MCP."""
     return Orq(api_key=settings.bearer(), server_url=settings.base_url)
+
+
+def make_admin_orq() -> Orq:
+    """The native SDK on the `orq auth login` session: budgets, MCP servers and gateways, routing
+    rules. A project-scoped API key gets 403 on those; a signed-in workspace Admin does not."""
+    return Orq(api_key=settings.session_bearer(), server_url=settings.base_url)

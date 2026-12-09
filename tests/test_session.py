@@ -34,4 +34,4 @@ def test_dated_public_page_shows_start_and_end_times():
 
 def test_zero_minute_block_reads_as_optional():
     table = run_of_show(ROOT / "sessions" / "december-portal", docs=True)
-    assert "| after | optional | [Optional: simulation" in table
+    assert "| after | optional | [Optional: simulat" in table

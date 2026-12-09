@@ -195,7 +195,7 @@ def step_5_annotation(trace_id: str, span_id: str) -> None:
     try:
         orq.annotations.create(trace_id=trace_id, span_id=span_id, annotations=[{"key": "rating", "value": rating}])
         print("verdict  : written")
-        print(f"next     : open the trace in {TRACES_URL}, Annotations panel; the annotation-queues module reads these back as labels")
+        print(f"next     : open the trace in {TRACES_URL}, Annotations panel")
     except Exception as exc:  # noqa: BLE001
         print(f"verdict  : failed: {str(exc)[:220]}")
         print("fix      : Studio > Optimization > Annotations > Create, key `rating`, type Categorical, values good/bad, then rerun")

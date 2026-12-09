@@ -25,7 +25,7 @@ Three controls travel on the same request, and they differ in what they are allo
 |---|---|---|
 | `plugins: [{"id": "pii_redaction"}]` | Rewrites content. Placeholders out, originals restored on the way back. | `on_failure`: `block` (default) or `passthrough` |
 | `guardrails: [{"id": ..., "execute_on": ...}]` | Judges content with an evaluator. Pass or block, never rewrite. | Always blocks. On the router the block is HTTP `400 guardrail_error`; on agents and deployments it is `422`. |
-| Guardrail rule (Studio or API) | Same as `guardrails`, attached by a CEL match on `model`, `metadata`, `identity`, `project` or `headers`. | Same. The request body carries nothing. |
+| Guardrail rule (Studio or API) | Same as `guardrails`, attached by a condition on `model`, `metadata`, `identity`, `project` or `headers`. | Same. The request body carries nothing. |
 
 ![Diagram: the guarded request path. The refund app sends a Responses call with extra_body; inside the orq.ai Gateway the PII redaction plugin rewrites the input, input guardrails judge it, the provider sees only placeholders, and the output guardrail either lets PII restore return the answer or blocks with HTTP 400 and the app hands the case to a human.](assets/guarded-request.png)
 
@@ -190,17 +190,17 @@ status   : HTTP 400 guardrail_error
 reason   : PII detected: email address
 ```
 
-Now the same PII check as a rule. The rule is scoped to the `orq-workshop` project and matched by CEL on request metadata. The call carries no `guardrails`, only a tag:
+Now the same PII check as a rule. The rule is scoped to the `orq-workshop` project and matched by a condition on request metadata. The call carries no `guardrails`, only a tag:
 
 ```text
 ── Step 4c · A project-scoped guardrail rule ──────────
 rule     : ws-guardrail-rule-pii (grl_01m2kkwrfw38vsfwb4raysz9v8)
 project  : 01a082d7-b8cc-7c86-bfe8-83f9cb47688b
-cel      : metadata["channel"] == "ws-guardrails"
+condition: metadata["channel"] == "ws-guardrails"
 tagged   : HTTP 200 (project rule did not match: an all-projects key carries no project)
 ── Step 4d · Workspace fallback rule ──────────────────
 rule     : ws-guardrail-rule-pii-ws (grl_01m2kkx6a6k99t2yss15fq4wyk)
-project  : <workspace>, same cel
+project  : <workspace>, same condition
 tagged   : HTTP 400 guardrail_error (workspace rule matched)
 ── Step 4e · An untagged call ─────────────────────────
 untagged : HTTP 200 (rule does not match)
@@ -255,7 +255,7 @@ Using the orq.ai MCP tools, create a Python evaluator `ws-no-email-echo` whose `
 ## Gotchas
 
 - On the router a blocked guardrail is HTTP `400` with `code: guardrail_error`, not the `422` the evaluator docs describe for agents and deployments. Catch `openai.APIStatusError` and read `body["failures"]`.
-- Rule CEL treats `metadata` as a map: `metadata["channel"] == "x"` is valid, `metadata.channel` is rejected with `unknown function "channel"`. `model`, `identity`, `project` and `headers["..."]` are plain identifiers.
+- Rule conditions treat `metadata` as a map: `metadata["channel"] == "x"` is valid, `metadata.channel` is rejected with `unknown function "channel"`. `model`, `identity`, `project` and `headers["..."]` are plain identifiers.
 - In this run only top-level body `metadata` fed rule matching. `X-ORQ-METADATA-*` headers and `orq.metadata` reached the trace but did not match the rule.
 - A workspace-wide rule with an empty expression matches every request in the workspace, and system guardrails fail closed. A detector outage then blocks all traffic. Always scope to a project or gate on metadata.
 - The seeded regex guard blocks any sentence with "refund" and an amount above 500, including a refusal that names the amount. Wording decides. A judge with the policy text, or a check on the `issue_refund` tool result, is the better guard.
